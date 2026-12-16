@@ -1,0 +1,44 @@
+'use client';
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { Dial } from '@/components/Dial';
+import { AppHeader } from '@/components/Shell';
+import { loadState, pinMatches } from '@/lib/store';
+import { friendlyError, invoke, vaultArgs } from '@/lib/vault';
+export default function Lock() {
+  const router = useRouter();
+  const [pin, setPin] = useState('');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  async function unlock() {
+    const s = loadState();
+    setBusy(true); setErr('');
+    try {
+      if (await pinMatches(pin, s.duressPin)) {
+        // Silently lock the real vault down, then show the decoy.
+        if (s.vaultId && s.owner) {
+          await invoke(s.vaultId, 'lockdown', [vaultArgs.scU64(72 * 3600)]).catch(() => undefined);
+        }
+        router.push('/app/decoy');
+        return;
+      }
+      if (await pinMatches(pin, s.pin)) { router.push('/app'); return; }
+      setErr(s.pin ? 'Wrong PIN.' : 'No PIN set yet. Set one in Keys & settings.');
+    } catch (e) { setErr(friendlyError(e)); } finally { setBusy(false); }
+  }
+  return (
+    <main className="phone" style={{ alignItems: 'center', textAlign: 'center' }}>
+      <div style={{ alignSelf: 'stretch', textAlign: 'left' }}><AppHeader /></div>
+      <div style={{ marginTop: 36 }}><Dial size={92} fractionLeft={0.75} /></div>
+      <h1 style={{ fontSize: 30, margin: '26px 0 8px' }}>Vaultline</h1>
+      <p className="muted">Enter your PIN</p>
+      <input className="input grotesk" style={{ maxWidth: 260, textAlign: 'center', fontSize: 30, letterSpacing: 8, marginTop: 30 }}
+        inputMode="numeric" type="password" value={pin} maxLength={8}
+        onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))}
+        onKeyDown={(e) => e.key === 'Enter' && unlock()} aria-label="PIN" />
+      {err && <div className="err" style={{ width: '100%' }}>{err}</div>}
+      <button className="btn btn-mint" style={{ maxWidth: 260, marginTop: 22 }} disabled={busy || pin.length < 4} onClick={unlock}>
+        {busy ? 'Unlocking…' : 'Unlock'}</button>
+    </main>
+  );
+}
