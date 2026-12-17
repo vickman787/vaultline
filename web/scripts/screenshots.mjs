@@ -50,6 +50,23 @@ await page.click('text=View the demo vault');
 await page.waitForTimeout(2500);
 await page.screenshot({ path: join(OUT, 'app-home-demo.png') });
 console.log('app-home-demo.png');
+// Empty-vault home: seed local state pointing at a real deployed vault with
+// 0 balance (public address only, read-only) to prove Spending shows $0.00
+// available, not the unused daily limit. If that vault gets funded, point
+// EMPTY_VAULT_ID at another empty vault before re-shooting.
+await page.goto(BASE + '/app', { waitUntil: 'domcontentloaded' });
+await page.evaluate((vaultId) => {
+  localStorage.setItem('vaultline:v1', JSON.stringify({
+    name: 'Vickman', mode: 'passkey',
+    owner: 'CBH4DPW5PQOO3D7VLAT7IGQ3DKZQ2EAMHW6VXV4TW2W4XIOLCHACJRV5',
+    vaultId, guardianVaults: [], looksFine: {},
+  }));
+}, process.env.EMPTY_VAULT_ID || 'CCKM3QME3F3J65JKMRHSHJIGDYQTG7PLP2ZLSWZM4Y6PQWCXOZAXJAUA');
+await page.goto(BASE + '/app', { waitUntil: 'networkidle' }).catch(() => undefined);
+await page.waitForFunction(() => document.body.innerText.includes('available today'), null, { timeout: 30000 });
+await page.waitForTimeout(2500); // chain reads
+await page.screenshot({ path: join(OUT, 'app-home-empty.png') });
+console.log('app-home-empty.png');
 // Decoy: a fresh context has no decoy in localStorage (real flow seeds one
 // at duress-PIN setup in Settings), so seed one pointing at a real funded
 // testnet account trimmed to ~62 XLM (~$6.20 at the demo rate), the same
@@ -68,7 +85,9 @@ await page.goto(BASE + '/app/decoy', { waitUntil: 'networkidle' }).catch(() => u
 await page.waitForFunction(() => /\$\d+\.\d{2}/.test(document.body.innerText), null, { timeout: 30000 });
 await page.screenshot({ path: join(OUT, 'app-decoy.png') });
 console.log('app-decoy.png');
-// Send over-limit sheet: fill recipient + 4000 XLM (over the demo limit), tap Continue.
+// Send over-limit sheet: fill recipient + 150 XLM (over the demo vault's
+// remaining daily limit, within its balance so Send is not disabled as
+// insufficient), tap Continue.
 // Demo vault is read-only so the button is disabled; seed a fake local state
 // pointing at the demo vault as "own" purely for the screenshot.
 await page.goto(BASE + '/app', { waitUntil: 'domcontentloaded' });
@@ -83,7 +102,7 @@ await page.evaluate(() => {
 await page.goto(BASE + '/app/send', { waitUntil: 'networkidle' }).catch(() => undefined);
 await page.waitForTimeout(5000);
 await page.fill('#to', 'GBESXESYFM7TLH4DKPSSKE2LGABNSD5XJDGDUCHV6IWWSCMIRYXNNYZM');
-await page.fill('#amt', '4000');
+await page.fill('#amt', '150');
 await page.click('text=Continue');
 await page.waitForTimeout(800);
 await page.screenshot({ path: join(OUT, 'app-send-over-limit.png') });

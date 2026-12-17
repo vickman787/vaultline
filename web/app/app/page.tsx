@@ -13,12 +13,18 @@ import { xlmToStroops } from '@/lib/format';
 export default function Home() {
   const v = useVault();
   const [showVault, setShowVault] = useState(false);
+  const [hideSpending, setHideSpending] = useState(false);
   const [showDemo, setShowDemo] = useState(false);
   const [busy, setBusy] = useState('');
   const [msg, setMsg] = useState('');
-  const left = v.config && v.spent !== null ? v.config.daily_limit - v.spent : null;
-  const pct = v.config && left !== null && v.config.daily_limit > 0n
-    ? Math.max(0, Math.min(100, Number((left * 100n) / v.config.daily_limit))) : 0;
+  // Available today is capped by what is actually in the vault: a fresh
+  // vault has the full daily limit unused but $0 to spend until funded.
+  const limitLeft = v.config && v.spent !== null
+    ? (v.config.daily_limit > v.spent ? v.config.daily_limit - v.spent : 0n) : null;
+  const available = limitLeft !== null && v.balance !== null
+    ? (limitLeft < v.balance ? limitLeft : v.balance) : null;
+  const pct = v.config && available !== null && v.config.daily_limit > 0n
+    ? Math.max(0, Math.min(100, Number((available * 100n) / v.config.daily_limit))) : 0;
   const locked = v.config ? Number(v.config.lockdown_until) * 1000 > Date.now() : false;
   const pending = v.holds.filter((h) => h.status === 0);
 
@@ -80,15 +86,23 @@ export default function Home() {
 
       {(!v.isDemoVault || showDemo) && (<>
       <section className="card" style={{ marginTop: 12 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-          <span className="muted">Spending · left today</span><span className="muted"><Icon name="eye" size={20} /></span>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <span className="muted">Spending · available today</span>
+          <button className="muted" aria-label={hideSpending ? 'Show spending amount' : 'Hide spending amount'}
+            onClick={() => setHideSpending(!hideSpending)}
+            style={{ background: 'none', border: 'none', minWidth: 44, minHeight: 44, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <Icon name="eye" size={20} />
+          </button>
         </div>
         <div className="grotesk" style={{ fontSize: 42, fontWeight: 600, marginTop: 8 }}>
-          {left !== null ? fmtUsdFromStroops(left) : v.loading ? '…' : '—'}
+          {hideSpending ? '••••••' : available !== null ? fmtUsdFromStroops(available) : v.loading ? '…' : '—'}
         </div>
-        <div className="bar"><div style={{ width: `${pct}%` }} /></div>
+        <div className="bar"><div style={{ width: `${hideSpending ? 0 : pct}%` }} /></div>
         <div className="muted small">
-          {v.config ? <>Daily limit {fmtUsdFromStroops(v.config.daily_limit)} ({fmtXlm(v.config.daily_limit)}) · resets at midnight UTC</> : 'Reading vault…'}
+          {!v.config ? 'Reading vault…'
+            : v.balance === 0n ? <>Daily limit {fmtUsdFromStroops(v.config.daily_limit)} ({fmtXlm(v.config.daily_limit)}) · vault is empty{v.isDemoVault ? '' : ', Add money to start spending'}</>
+            : v.balance !== null && limitLeft !== null && v.balance < limitLeft ? <>Daily limit {fmtUsdFromStroops(v.config.daily_limit)} ({fmtXlm(v.config.daily_limit)}) · only {fmtXlm(v.balance)} in the vault · resets at midnight UTC</>
+            : <>Daily limit {fmtUsdFromStroops(v.config.daily_limit)} ({fmtXlm(v.config.daily_limit)}) · resets at midnight UTC</>}
         </div>
       </section>
 

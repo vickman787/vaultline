@@ -22,8 +22,13 @@ export default function Send() {
   const [err, setErr] = useState('');
   const [done, setDone] = useState('');
   const amount = (() => { try { return xlmToStroops(xlm || '0'); } catch { return 0n; } })();
-  const left = v.config && v.spent !== null ? v.config.daily_limit - v.spent : null;
-  const over = left !== null && amount > left;
+  const limitLeft = v.config && v.spent !== null
+    ? (v.config.daily_limit > v.spent ? v.config.daily_limit - v.spent : 0n) : null;
+  // Available today is also capped by the vault balance (empty vault = $0).
+  const available = limitLeft !== null && v.balance !== null
+    ? (limitLeft < v.balance ? limitLeft : v.balance) : null;
+  const over = limitLeft !== null && amount > limitLeft;
+  const insufficient = v.balance !== null && amount > v.balance;
 
   async function doSpend() {
     setBusy('spend'); setErr('');
@@ -68,12 +73,15 @@ export default function Send() {
         inputMode="decimal" value={xlm} onChange={(e) => setXlm(e.target.value)} placeholder="0" />
       <p className="muted" style={{ textAlign: 'center', marginTop: 10 }}>
         ≈ {fmtUsdFromStroops(amount)} at the $0.10 demo rate
-        {left !== null && <> · {fmtUsdFromStroops(left)} left today</>}
+        {available !== null && <> · {fmtUsdFromStroops(available)} available today</>}
       </p>
+      {insufficient && amount > 0n && (
+        <div className="err">Your vault holds {fmtXlm(v.balance ?? 0n)} ({fmtUsdFromStroops(v.balance ?? 0n)}), so this amount cannot be sent yet. Add money on the Home screen first.</div>
+      )}
       {err && <div className="err">{err}</div>}
       {done && <div className="ok">Sent. <a href={explorerTx(done)} target="_blank" rel="noreferrer" style={{ textDecoration: 'underline' }}>View transaction</a></div>}
       <div style={{ flex: 1 }} />
-      <button className="btn btn-mint" disabled={!to || amount <= 0n || !!busy || v.isDemoVault}
+      <button className="btn btn-mint" disabled={!to || amount <= 0n || !!busy || v.isDemoVault || insufficient}
         onClick={() => (over ? setSheet(true) : doSpend())}>
         {busy === 'spend' ? 'Sending…' : over ? 'Continue' : `Send ${fmtXlm(amount)}`}
       </button>
@@ -85,7 +93,7 @@ export default function Send() {
           <div className="grab" />
           <h2 style={{ fontSize: 26 }}>This is over today&apos;s limit</h2>
           <p className="muted" style={{ margin: '12px 0 6px', lineHeight: 1.55 }}>
-            You have {left !== null ? fmtUsdFromStroops(left) : '—'} left to spend today. To send {fmtUsdFromStroops(amount)}, choose how to unlock the vault.</p>
+            You have {available !== null ? fmtUsdFromStroops(available) : '—'} available to spend today. To send {fmtUsdFromStroops(amount)}, choose how to unlock the vault.</p>
           <button className={`option ${choice === 'hold' ? 'selected' : ''}`} onClick={() => setChoice('hold')}>
             <span className="ico"><Icon name="clock" size={22} /></span>
             <span><strong>24-hour hold</strong> <span className="chip chip-mint">Safest</span><br />

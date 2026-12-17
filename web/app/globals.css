@@ -12,9 +12,16 @@ button{font-family:inherit;cursor:pointer}
 h1,h2,h3,.grotesk{font-family:var(--font-grotesk),var(--font-inter),sans-serif;letter-spacing:-.02em}
 .mint{color:var(--mint)} .amber{color:var(--amber)} .muted{color:var(--text-2)} .small{font-size:13px}
 .wordmark{display:inline-flex;align-items:center;gap:9px;font-family:var(--font-grotesk),sans-serif;font-weight:600;letter-spacing:-.035em}
-@keyframes dialspin{from{transform:rotate(0)}to{transform:rotate(-326deg)}}
-.dial-animated .vl-arc{animation:dialarc 8s linear infinite}
-@keyframes dialarc{0%{stroke-dasharray:389 1}100%{stroke-dasharray:36 354}}
+/* Time-lock dial: arc counts down like a hold timer, dot rides the arc
+   end, then both refill and loop. Used by the Wordmark logo everywhere
+   and the landing hero dial. */
+.dial-animated .vl-arc{animation:dialarc 10s linear infinite}
+@keyframes dialarc{0%{stroke-dasharray:389.6 389.6}88%{stroke-dasharray:36 389.6}100%{stroke-dasharray:389.6 389.6}}
+.dial-animated .vl-dot{transform-box:view-box;transform-origin:80px 80px;animation:dialdot 10s linear infinite}
+@keyframes dialdot{0%{transform:rotate(0deg)}88%{transform:rotate(-327deg)}100%{transform:rotate(0deg)}}
+@media (prefers-reduced-motion:reduce){
+  .dial-animated .vl-arc,.dial-animated .vl-dot{animation:none}
+}
 .btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;padding:14px 22px;border-radius:16px;
   border:1px solid var(--line);background:var(--surface);color:var(--text);font-size:16px;font-weight:600;width:100%}
 .btn:active{transform:scale(.99)} .btn:disabled{opacity:.5;cursor:not-allowed}

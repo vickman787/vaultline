@@ -17,7 +17,7 @@ export function Dial({ size = 40, fractionLeft = 0.75, cancelled = false, animat
       {inner && <circle cx="80" cy="74" r="9" fill={cancelled ? '#FDBA74' : '#5EEAD4'} />}
       {inner && <path d="M75.5 79H84.5L87.5 97H72.5Z" fill={cancelled ? '#FDBA74' : '#5EEAD4'} />}
       {!cancelled && (
-        <g transform={`rotate(${dotAngle} 80 80)`}>
+        <g className="vl-dot" transform={`rotate(${dotAngle} 80 80)`}>
           <circle cx="80" cy="18" r="6.5" fill="#5EEAD4" />
         </g>
       )}
@@ -27,7 +27,7 @@ export function Dial({ size = 40, fractionLeft = 0.75, cancelled = false, animat
 export function Wordmark({ size = 22 }: { size?: number }) {
   return (
     <span className="wordmark" style={{ fontSize: size }}>
-      <Dial size={size + 8} fractionLeft={0.75} />
+      <Dial size={size + 8} fractionLeft={0.75} animate />
       <span>Vault<span className="mint">line</span></span>
     </span>
   );

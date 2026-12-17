@@ -42,9 +42,9 @@ export default function Decoy() {
         <span className="avatar" style={{ background: '#5B3A2E' }}>{displayName(state).slice(0, 2).toUpperCase()}</span>
       </div>
       <section className="card" style={{ marginTop: 20 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between' }}><span className="muted">Spending · left today</span><span className="muted"><Icon name="eye" size={20} /></span></div>
+        <div style={{ display: 'flex', justifyContent: 'space-between' }}><span className="muted">Spending · available today</span><span className="muted"><Icon name="eye" size={20} /></span></div>
         <div className="grotesk" style={{ fontSize: 46, fontWeight: 600, marginTop: 10 }}>
-          {balance !== null ? fmtUsdFromStroops(balance) : '…'}
+          {balance !== null ? fmtUsdFromStroops(balance < xlmToStroops(DAILY_LIMIT_XLM) ? balance : xlmToStroops(DAILY_LIMIT_XLM)) : '…'}
         </div>
         <div className="bar"><div style={{ width: `${balance !== null ? Math.max(0, Math.min(100, Number((balance * 100n) / xlmToStroops(DAILY_LIMIT_XLM)))) : 0}%` }} /></div>
         <div className="muted small">Daily limit {fmtUsdFromStroops(xlmToStroops(DAILY_LIMIT_XLM))} · resets at midnight</div>
