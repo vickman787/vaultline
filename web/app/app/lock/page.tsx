@@ -1,12 +1,15 @@
 'use client';
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { Suspense, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Dial } from '@/components/Dial';
 import { AppHeader } from '@/components/Shell';
+import { enterDuress, touchUnlock } from '@/lib/session';
 import { loadState, pinMatches } from '@/lib/store';
 import { friendlyError, invoke, vaultArgs } from '@/lib/vault';
-export default function Lock() {
+
+function LockInner() {
   const router = useRouter();
+  const next = useSearchParams().get('next') || '/app';
   const [pin, setPin] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
@@ -15,14 +18,21 @@ export default function Lock() {
     setBusy(true); setErr('');
     try {
       if (await pinMatches(pin, s.duressPin)) {
-        // Silently lock the real vault down, then show the decoy.
+        enterDuress();
+        // Silently lock the real vault down, but never make the decoy wait
+        // for it: a slow chain or a passkey prompt must not stall the screen
+        // a robber is watching.
         if (s.vaultId && s.owner) {
-          await invoke(s.vaultId, 'lockdown', [vaultArgs.scU64(72 * 3600)]).catch(() => undefined);
+          void invoke(s.vaultId, 'lockdown', [vaultArgs.scU64(72 * 3600)]).catch(() => undefined);
         }
-        router.push('/app/decoy');
+        router.replace('/app/decoy');
         return;
       }
-      if (await pinMatches(pin, s.pin)) { router.push('/app'); return; }
+      if (await pinMatches(pin, s.pin)) {
+        touchUnlock();
+        router.replace(next.startsWith('/app') && !next.startsWith('/app/lock') ? next : '/app');
+        return;
+      }
       setErr(s.pin ? 'Wrong PIN.' : 'No PIN set yet. Set one in Keys & settings.');
     } catch (e) { setErr(friendlyError(e)); } finally { setBusy(false); }
   }
@@ -40,5 +50,13 @@ export default function Lock() {
       <button className="btn btn-mint" style={{ maxWidth: 260, marginTop: 22 }} disabled={busy || pin.length < 4} onClick={unlock}>
         {busy ? 'Unlocking…' : 'Unlock'}</button>
     </main>
+  );
+}
+
+export default function Lock() {
+  return (
+    <Suspense fallback={<main className="phone" aria-busy="true" />}>
+      <LockInner />
+    </Suspense>
   );
 }

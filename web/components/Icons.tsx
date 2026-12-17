@@ -2,7 +2,8 @@ import type { ReactNode } from 'react';
 
 type IconName =
   | 'home' | 'clock' | 'people' | 'lock' | 'key' | 'shield'
-  | 'eye' | 'camera' | 'qr' | 'check' | 'deposit';
+  | 'eye' | 'camera' | 'qr' | 'check' | 'deposit'
+  | 'send' | 'receive' | 'plus' | 'bell' | 'help';
 
 /** Inline line icons matching the design kit: currentColor stroke, no emoji. */
 export function Icon({ name, size = 22 }: { name: IconName; size?: number }) {
@@ -18,6 +19,11 @@ export function Icon({ name, size = 22 }: { name: IconName; size?: number }) {
     qr: <><rect x="4" y="4" width="6" height="6" rx="1" /><rect x="14" y="4" width="6" height="6" rx="1" /><rect x="4" y="14" width="6" height="6" rx="1" /><path d="M14 14h3v3h-3zM20 14v3M14 20h3M20 20h.01" /></>,
     check: <path d="m4.5 12.5 5 5L19.5 6.5" />,
     deposit: <><path d="M12 4v12" /><path d="m6 10.5 6 6 6-6" /><path d="M4.5 20.5h15" /></>,
+    send: <><path d="M6 18 18 6" /><path d="M9 6h9v9" /></>,
+    receive: <><path d="M18 6 6 18" /><path d="M15 18H6V9" /></>,
+    plus: <><path d="M12 5v14" /><path d="M5 12h14" /></>,
+    bell: <><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 3h-15Z" /><path d="M10 21a2.2 2.2 0 0 0 4 0" /></>,
+    help: <><circle cx="12" cy="12" r="8.5" /><path d="M9.5 9.3A2.6 2.6 0 1 1 12 12.6V14" /><path d="M12 17.2h.01" /></>,
   };
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"

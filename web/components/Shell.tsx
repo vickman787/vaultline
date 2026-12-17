@@ -25,12 +25,12 @@ export function AppHeader() {
 export function BottomNav({ decoy = false }: { decoy?: boolean }) {
   const path = usePathname();
   const items = decoy
-    ? [['/app/decoy', 'home', 'Home'], ['/app/decoy', 'clock', 'Activity'], ['/app/decoy', 'people', 'Support'], ['/app/settings', 'lock', 'Settings']] as const
+    ? [['/app/decoy', 'home', 'Home'], ['/app/decoy/send', 'send', 'Send'], ['/app/decoy/receive', 'receive', 'Receive'], ['/app/decoy/settings', 'lock', 'Settings']] as const
     : [['/app', 'home', 'Home'], ['/app/holds', 'clock', 'Holds'], ['/app/guardian', 'people', 'Guardians'], ['/app/settings', 'key', 'Keys']] as const;
   return (
     <nav className="bottomnav" aria-label="Main">
       {items.map(([href, ico, label], i) => (
-        <Link key={label} href={href} className={!decoy && ((i === 0 && path === '/app') || (i > 0 && path.startsWith(href))) ? 'active' : decoy && i === 0 ? 'active' : ''}>
+        <Link key={label} href={href} className={decoy ? (path === href ? 'active' : '') : ((i === 0 && path === '/app') || (i > 0 && path.startsWith(href))) ? 'active' : ''}>
           <span className="ico"><Icon name={ico} size={22} /></span>{label}
         </Link>
       ))}

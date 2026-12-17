@@ -9,6 +9,7 @@ import { explorerContract, explorerTx, NATIVE_SAC } from '@/lib/config';
 import { xlmToStroops } from '@/lib/format';
 import { shortAddr } from '@/lib/format';
 import { ACTION, buildPqMessage, pqKeygen, pqSign, sha256 } from '@/lib/pq';
+import { touchUnlock } from '@/lib/session';
 import { hashPin, loadState, saveState } from '@/lib/store';
 import { friendlyError, getConfig, getTokenBalance, invoke, sponsorAddress, vaultArgs } from '@/lib/vault';
 
@@ -104,6 +105,7 @@ export default function Settings() {
     if (pin && !/^\d{4,8}$/.test(pin)) return setErr('PIN must be 4–8 digits.');
     if (duress && !/^\d{4,8}$/.test(duress)) return setErr('Duress PIN must be 4–8 digits.');
     if (pin && duress && pin === duress) return setErr('Duress PIN must be different from your PIN.');
+    touchUnlock(); // before the slow decoy setup: don't lock this tab out
     const patch: Record<string, unknown> = {};
     if (pin) patch.pin = await hashPin(pin);
     if (duress) patch.duressPin = await hashPin(duress);
@@ -124,7 +126,7 @@ export default function Settings() {
       } catch { /* decoy still works with a larger balance */ }
     }
     saveState(patch);
-    setMsg('PINs saved on this device (salted hashes only). Try them at the lock screen.');
+    setMsg('PINs saved on this device (salted hashes only). Vaultline will now ask for your PIN when it opens.');
     setPin(''); setDuress('');
   }
   async function endLockdown() {
@@ -252,6 +254,7 @@ export default function Settings() {
         <label className="lbl" htmlFor="duress">Duress PIN {v.state.duressPin ? '(set)' : ''}</label>
         <input id="duress" className="input" inputMode="numeric" type="password" value={duress} onChange={(e) => setDuress(e.target.value)} placeholder="Different from app PIN" />
         <button className="btn btn-mint" style={{ marginTop: 18 }} onClick={savePins}>Save PINs</button>
+        {v.state.pin && <p className="muted small" style={{ marginTop: 12 }}>Vaultline will now ask for your PIN when it opens.</p>}
         <Link className="btn" style={{ marginTop: 12 }} href="/app/lock">Open lock screen</Link>
         <p className="footnote">Honest limit: a determined attacker who knows Vaultline could suspect a decoy.
           The duress PIN is a mitigation, not a guarantee. In passkey mode the lockdown transaction still

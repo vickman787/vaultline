@@ -50,9 +50,9 @@ export default function Decoy() {
         <div className="muted small">Daily limit {fmtUsdFromStroops(xlmToStroops(DAILY_LIMIT_XLM))} · resets at midnight</div>
       </section>
       <div className="actions">
-        <span className="action primary"><span className="ico">↗</span>Send</span>
-        <span className="action"><span className="ico mint">↙</span>Receive</span>
-        <span className="action"><span className="ico mint">+</span>Add money</span>
+        <Link className="action primary" href="/app/decoy/send"><span className="ico"><Icon name="send" size={22} /></span>Send</Link>
+        <Link className="action" href="/app/decoy/receive"><span className="ico mint"><Icon name="receive" size={22} /></span>Receive</Link>
+        <Link className="action" href="/app/decoy/receive"><span className="ico mint"><Icon name="plus" size={22} /></span>Add money</Link>
       </div>
       <h2 style={{ fontSize: 17, margin: '18px 0 6px' }}>Recent</h2>
       <p className="muted small">No recent activity on this account.</p>
