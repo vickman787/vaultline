@@ -21,10 +21,12 @@ use soroban_sdk::{
 pub const PQ_CONTEXT: &[u8] = b"VAULTLINE-v1";
 const MAX_GUARDIANS: u32 = 3;
 const MAX_LOCKDOWN_SECS: u64 = 30 * 86_400;
-const INSTANCE_TTL_THRESHOLD: u32 = 100_000;
-const INSTANCE_TTL_EXTEND_TO: u32 = 200_000;
-const HOLD_TTL_THRESHOLD: u32 = 100_000;
-const HOLD_TTL_EXTEND_TO: u32 = 200_000;
+// ~31 days at 5s/ledger; testnet maxEntryTtl is 3,110,400 (checked via
+// RPC configSettingStateArchival 2026-12-17), so this is well under max.
+const INSTANCE_TTL_THRESHOLD: u32 = 267_840; // ~15.5 days
+const INSTANCE_TTL_EXTEND_TO: u32 = 535_680; // ~31 days
+const HOLD_TTL_THRESHOLD: u32 = 267_840;
+const HOLD_TTL_EXTEND_TO: u32 = 535_680;
 
 // PQ action tags (brief §5.4; set_* split into distinct tags so a signature
 // for one setting can never be replayed as another).
@@ -34,6 +36,7 @@ pub const ACTION_END_LOCKDOWN: u8 = 3;
 pub const ACTION_SET_GUARDIANS: u8 = 4;
 pub const ACTION_SET_DAILY_LIMIT: u8 = 5;
 pub const ACTION_ROTATE_PQ_KEY: u8 = 6;
+pub const ACTION_CANCEL: u8 = 7;
 
 #[contracterror]
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
@@ -114,11 +117,16 @@ fn load_config(env: &Env) -> Result<Config, Error> {
         .ok_or(Error::NotInitialized)
 }
 
-fn save_config(env: &Env, config: &Config) {
-    env.storage().instance().set(&DataKey::Config, config);
+fn bump_instance(env: &Env) {
+    // Extends the contract instance AND its wasm code entry.
     env.storage()
         .instance()
         .extend_ttl(INSTANCE_TTL_THRESHOLD, INSTANCE_TTL_EXTEND_TO);
+}
+
+fn save_config(env: &Env, config: &Config) {
+    env.storage().instance().set(&DataKey::Config, config);
+    bump_instance(env);
 }
 
 fn now(env: &Env) -> u64 {
@@ -369,6 +377,7 @@ impl Vault {
         from.require_auth();
         let vault = env.current_contract_address();
         TokenClient::new(&env, &config.token).transfer(&from, &vault, &amount);
+        bump_instance(&env);
         Deposit { from, amount }.publish(&env);
         Ok(())
     }
@@ -400,6 +409,7 @@ impl Vault {
         }
         usage.spent = new_spent;
         env.storage().instance().set(&DataKey::Usage, &usage);
+        bump_instance(&env);
         transfer_out(&env, &config, &to, amount);
         Spend { to, amount }.publish(&env);
         Ok(())
@@ -431,6 +441,7 @@ impl Vault {
         env.storage()
             .instance()
             .set(&DataKey::NextHoldId, &(id + 1));
+        bump_instance(&env);
         HoldCreated {
             hold_id: id,
             to,
@@ -455,6 +466,7 @@ impl Vault {
         }
         hold.status = HoldStatus::Cancelled;
         save_hold(&env, &hold);
+        bump_instance(&env);
         HoldCancelled {
             hold_id,
             by,
@@ -481,9 +493,49 @@ impl Vault {
         }
         hold.status = HoldStatus::Executed;
         save_hold(&env, &hold);
+        bump_instance(&env);
         transfer_out(&env, &config, &hold.to, hold.amount);
         HoldExecuted {
             hold_id,
+            to: hold.to.clone(),
+            amount: hold.amount,
+        }
+        .publish(&env);
+        Ok(())
+    }
+
+    /// Cancel a pending hold with the vault key (no phone, no guardian
+    /// needed). The escape hatch when the phone is gone and a robber
+    /// started a hold: the owner can stop it from any device.
+    pub fn cancel_pq(
+        env: Env,
+        hold_id: u32,
+        nonce: u64,
+        signature: BytesN<3309>,
+    ) -> Result<(), Error> {
+        let mut config = load_config(&env)?;
+        let mut hold = load_hold(&env, hold_id)?;
+        if hold.status != HoldStatus::Pending {
+            return Err(Error::HoldNotPending);
+        }
+        verify_pq_and_consume_nonce(
+            &env,
+            &mut config,
+            ACTION_CANCEL,
+            nonce,
+            Some(&hold.to),
+            hold.amount,
+            hold_id,
+            None,
+            &signature,
+        )?;
+        save_config(&env, &config);
+        hold.status = HoldStatus::Cancelled;
+        save_hold(&env, &hold);
+        bump_instance(&env);
+        HoldCancelled {
+            hold_id,
+            by: env.current_contract_address(),
             to: hold.to.clone(),
             amount: hold.amount,
         }

@@ -1,26 +1,20 @@
 # Vaultline
 
-**The wallet that survives your worst day.** Vaultline is a Stellar wallet
-that survives robbery, coercion and future quantum computers. Small daily
-spending works with a passkey (Face ID / fingerprint). Anything above the
-daily limit needs either the post-quantum vault key (an ML-DSA key kept
-away from the phone, such as a printed QR code) or a 24-hour on-chain hold
-that the owner or any guardian can cancel. A duress PIN opens a decoy
-wallet and silently locks the vault down.
+**The wallet that survives your worst day.** A Stellar wallet that survives robbery, coercion and future quantum computers.
+Passkey for small daily spending, a post-quantum ML-DSA vault key kept off the phone for anything bigger, or a cancellable on-chain hold.
+A duress PIN opens a decoy wallet while the real vault locks down. Built for **Stellar Hacks: Full Orbit**, testnet only, no real funds, by Verdikt Labs.
 
-Built for **Stellar Hacks: Full Orbit** (testnet only, no real funds).
-Team: Verdikt Labs.
+- **Live app:** https://vaultline.verdiktlabs.site
+- **Demo video:** not yet recorded. Planned: 2-3 minutes on a real phone with a real Face ID / fingerprint passkey. No link until it exists.
+- **Key proof:** ML-DSA withdrawal [57790266c6c4…](https://stellar.expert/explorer/testnet/tx/57790266c6c4ed3f73e41ebb26e4544485dc88850b0124f49d695e61841d8908) · guardian cancel [a5c4ad6d64cf…](https://stellar.expert/explorer/testnet/tx/a5c4ad6d64cf71ed5e0f6a5ac8c6b475e2803f6e5df7793d628b35ca5bbbb3ec) · cancel with vault key alone (`cancel_pq`) [3da53590cac4…](https://stellar.expert/explorer/testnet/tx/3da53590cac42381a10e57455b15d5fe4911ec28fe3786883ecf3d957ec2e707) · demo vault contract `CCZK7IJXP4ELSJFUQNFUKWLYQWJXEPCHCKYQXNEMWD7XA4Y2VOI2WVSN`
 
-> **Status (2026-12-16):** Live testnet demo at
-> [vaultline.verdiktlabs.site](https://vaultline.verdiktlabs.site).
-> ML-DSA spike and vault contract verified on testnet, passkey
-> smart-account pipeline proven with a software authenticator, and the
-> Next.js web app + landing page built and screenshot-verified.
-> A real Face ID / fingerprint ceremony on the production domain is
-> the next verification step. Every claim below
-> is limited to what has actually run on testnet; contract IDs and
-> transaction hashes are in `deployments/testnet.json` and
-> `deployments/passkey-hello.json`. Screenshots: `docs/screenshots/`.
+<p>
+  <img src="docs/screenshots/app-home.png" width="260" alt="Vaultline home, wallet creation is the front door" />
+  <img src="docs/screenshots/app-send-over-limit.png" width="260" alt="Over-limit send offering a cancellable hold or the vault key" />
+  <img src="docs/screenshots/app-hold-cancelled.png" width="260" alt="Held transfer cancelled, money stayed in the vault" />
+</p>
+
+> **Status (2026-12-17):** Live testnet demo at the link above. ML-DSA spike and vault contract verified on testnet, a real phone passkey wallet and vault deployed on the production domain, and the web app screenshot-verified. Demo holds last 2 minutes so judges can watch one release or be cancelled; production holds are 24 hours. Every claim below is limited to what has actually run on testnet; contract IDs and transaction hashes are in `deployments/testnet.json` and `deployments/passkey-hello.json`.
 
 ## The three problems
 
@@ -32,9 +26,9 @@ Team: Verdikt Labs.
    Protocol 30 / CAP-87 host function — not Ed25519.
 3. **Seed phrases.** Everyday spending is a passkey smart wallet
    (secp256r1, native on Soroban). No seed phrase to lose or be forced
-   to reveal. (Passkey pipeline proven with a software authenticator;
-   a real Face ID / fingerprint ceremony still needs a phone test —
-   see `docs/passkey-decision.md`.)
+   to reveal. (Proven with a software authenticator and a real phone
+   passkey wallet on the production domain; see
+   `docs/passkey-decision.md`.)
 
 ## How it works
 
@@ -67,6 +61,7 @@ be shortened at all after init.
 | `execute(hold_id)` | anyone | After `unlock_at`, never in lockdown |
 | `withdraw_pq(to, amount, nonce, sig)` | ML-DSA sig | Instant over-limit withdrawal, works in lockdown |
 | `release_pq(hold_id, nonce, sig)` | ML-DSA sig | Release a hold immediately |
+| `cancel_pq(hold_id, nonce, sig)` | ML-DSA sig | Cancel a pending hold with the vault key alone (lost-phone rescue) |
 | `lockdown(secs)` | owner | Block spend/request/execute; can only extend |
 | `end_lockdown(nonce, sig)` | ML-DSA sig | Clear lockdown |
 | `set_guardians / set_daily_limit / rotate_pq_key` | ML-DSA sig | Security settings |
@@ -86,29 +81,38 @@ msg = "VAULTLINE-v1" || sha256(network_passphrase) || vault_id (strkey)
 `rotate_pq_key` (sha256 of the new public key) to their new values.
 Without it, a signature authorizing one guardian set could be replayed
 to install a different set. Action tags: 1 withdraw, 2 release,
-3 end_lockdown, 4 set_guardians, 5 set_daily_limit, 6 rotate_pq_key.
+3 end_lockdown, 4 set_guardians, 5 set_daily_limit, 6 rotate_pq_key,
+7 cancel (`cancel_pq`: stop a pending hold with the vault key alone,
+used by the `/app/rescue` page when the phone is lost).
 Nonces are strictly sequential (`pq_nonce`), so replay fails.
 
 ## Testnet proof
 
-Current testnet deployment (also in `deployments/testnet.json`):
+Current testnet deployment, redeployed 2026-12-17 with `cancel_pq` and
+~31-day TTL bumps on every vault action (also in
+`deployments/testnet.json`). Previous wasm
+`87daf667ea6e2b95aa85aaa797a1683ff47d286a1f01bd20cc28e879d625f6c1`
+(demo vault `CABDDLMMOBAW56OC3L2VRFUQ4UZDAT743BHOD2CPRWUPDACYP2JOVVAS`)
+still works through the sponsor via `ALLOWED_VAULT_WASM_HASHES`, and its
+TTL was extended on 2026-12-17 so it stays live through judging:
 
 | Item | Value |
 |---|---|
-| Spike contract | `CC42XORFO4H7RYZQ3XTVKRI4KRBTKXG3FEQDFV422NU6JQJH3LWIIV2J` |
-| Spike ML-DSA verify tx | [04bebdc796d0…](https://stellar.expert/explorer/testnet/tx/04bebdc796d01e88fa81b6c958fd6db9ded0087941fbf2092515bd19ee99db22) — fee 19394 stroops, 5696 B tx, 3,108,348 CPU instructions |
-| Vault contract | `CABDDLMMOBAW56OC3L2VRFUQ4UZDAT743BHOD2CPRWUPDACYP2JOVVAS` |
-| Vault wasm hash | `87daf667ea6e2b95aa85aaa797a1683ff47d286a1f01bd20cc28e879d625f6c1` |
-| Vault deploy tx | [eb1dbe8ff246…](https://stellar.expert/explorer/testnet/tx/eb1dbe8ff246bbc2eb2cbca71d49f63d71b74dd4e07464e8a308571230ec8706) |
-| Init | [1f1a5138a1cc…](https://stellar.expert/explorer/testnet/tx/1f1a5138a1cc4fe92221e9eb7d001ec7363ca8245bf5b5f92694052a29a2e373) — fee 1218111 stroops |
-| Deposit 1,000 XLM | [1df7859fe330…](https://stellar.expert/explorer/testnet/tx/1df7859fe330e17d8f7a770fa952c76fd5b2b4cc120dd303127765eaeb1e31f6) — fee 483278 stroops |
-| Spend 15 XLM | [a36a919f026a…](https://stellar.expert/explorer/testnet/tx/a36a919f026a9e76dabdf561ba089838108d2a3a25cb5921be391c11f716c129) — fee 63196 stroops |
-| Hold created (400 XLM) | [9cff59c7a6a4…](https://stellar.expert/explorer/testnet/tx/9cff59c7a6a4e6baa4258fe7c77e524bf72e1e9768e54d8b4f68894cc9b1026f) — fee 157744 stroops |
-| Guardian cancel | [b755c296da27…](https://stellar.expert/explorer/testnet/tx/b755c296da27272250827a3018a4503fcc2eb0b6756ee67238c3b6fa8a1c8b5b) — fee 9116 stroops |
-| PQ withdraw 400 XLM (ML-DSA on-chain) | [62f27c86c7c9…](https://stellar.expert/explorer/testnet/tx/62f27c86c7c9712e577793baec18c4a52d6436dacd07597e93f221951af9b99e) — fee 22354 stroops |
-| Lockdown | [d14733d4f5a4…](https://stellar.expert/explorer/testnet/tx/d14733d4f5a4f4a1c19f5402b9d6a1d1f9e0d8e31c1032427119ee5d76e405f5) — fee 9394 stroops |
-| End lockdown (PQ) | [c7bda3aa3100…](https://stellar.expert/explorer/testnet/tx/c7bda3aa3100ac3244a5bad38967d59c123977f179c26cc0c97fc58e7f94a1d5) — fee 17410 stroops |
-| Hold executed after 120s | [e36b4a7853c2…](https://stellar.expert/explorer/testnet/tx/e36b4a7853c2501d11f8501c10dc7ddd3a2e04741107b9b0c056c08d428ce66e) — fee 13096 stroops |
+| Spike contract | `CCP2VIIPFTETJ2SA25YS6BNZD62JQCQ4U37HWK23P5OKYOGRCTXF5MLK` |
+| Spike ML-DSA verify tx | [957b875ca0fd…](https://stellar.expert/explorer/testnet/tx/957b875ca0fd4ee3c7a7e5ebf0f57bf26956811e86f9e78bed9abe3d80b1a479) — fee 19394 stroops, 5696 B tx, 3,108,348 CPU instructions |
+| Vault contract (demo) | `CCZK7IJXP4ELSJFUQNFUKWLYQWJXEPCHCKYQXNEMWD7XA4Y2VOI2WVSN` |
+| Vault wasm hash | `26df3b80f01feae115d5b5d2ca2a5136405a1da8cbc560dbf3a747d89816222f` |
+| Vault deploy tx | [de9237900070…](https://stellar.expert/explorer/testnet/tx/de92379000704c89b8677434bf128f698a37b7734df18e6447969c1febdf8a3f) |
+| Init | [6b891a8dba2e…](https://stellar.expert/explorer/testnet/tx/6b891a8dba2e0cc95b2c58b7c94758dff4fc100e9580ab80dd3a5e9b5707ef2f) — fee 262953959 stroops (includes ~31-day TTL rent for instance + wasm code) |
+| Deposit 1,000 XLM | [54a0aa09678c…](https://stellar.expert/explorer/testnet/tx/54a0aa09678cf4c587695584ddf0f3e99944570f06ac35f26371906b39cdc415) — fee 588256 stroops |
+| Spend 15 XLM | [6c9742adfc9a…](https://stellar.expert/explorer/testnet/tx/6c9742adfc9ad542d664b032c98cd5cd20b712a20f60fd42f0c067089975ce34) — fee 279337 stroops |
+| Hold created (400 XLM) | [21c7bd9c9866…](https://stellar.expert/explorer/testnet/tx/21c7bd9c9866aab1e47e01b08ce7a26a99a1599eb30e2856194c373bef725d18) — fee 797506 stroops |
+| Guardian cancel | [a5c4ad6d64cf…](https://stellar.expert/explorer/testnet/tx/a5c4ad6d64cf71ed5e0f6a5ac8c6b475e2803f6e5df7793d628b35ca5bbbb3ec) — fee 9122 stroops |
+| Cancel with vault key (`cancel_pq`, no phone/guardian) | [3da53590cac4…](https://stellar.expert/explorer/testnet/tx/3da53590cac42381a10e57455b15d5fe4911ec28fe3786883ecf3d957ec2e707) — fee 19381 stroops |
+| PQ withdraw 400 XLM (ML-DSA on-chain) | [57790266c6c4…](https://stellar.expert/explorer/testnet/tx/57790266c6c4ed3f73e41ebb26e4544485dc88850b0124f49d695e61841d8908) — fee 22355 stroops |
+| Lockdown | [60c050b172bc…](https://stellar.expert/explorer/testnet/tx/60c050b172bc7612b1354a265e4e00e54541c53b7550b8e3b30f7c48e54da6a0) — fee 9395 stroops |
+| End lockdown (PQ) | [7bdee181e980…](https://stellar.expert/explorer/testnet/tx/7bdee181e980dd2cd5824d82fa7349080f3ebcf3a8ac4d1ad40ab19097198028) — fee 17411 stroops |
+| Hold executed after 120s | [4c01fb2f53eb…](https://stellar.expert/explorer/testnet/tx/4c01fb2f53eb3f368ca1bcacd75b0d59a2074fe1da33189dce38e1b2c09e38b9) — fee 13102 stroops |
 
 The day-1 spike (`contracts/spike-mldsa`, kept as evidence) proves a
 signature from `@noble/post-quantum` verifies with the CAP-87 host
@@ -127,7 +131,8 @@ Harness: [`scripts/stress-100.mjs`](scripts/stress-100.mjs).
 G-account wallet (the real passkey path is proven separately: a real
 phone passkey ceremony on the production domain, plus
 `web/scripts/passkey-hello.mjs`). Every owner deployed its **own vault**
-from the same wasm hash above, inited it with its own ML-DSA vault key,
+from the previous wasm hash `87daf667…f6c1` (the run predates the
+2026-12-17 `cancel_pq`/TTL redeploy above), inited it with its own ML-DSA vault key,
 varied daily limits (0.5 / 1 / 2 XLM), hold times (8s where execution
 was tested, 90s elsewhere) and guardian sets (0–3 guardians), deposited,
 and verified `config()` / `balance()` reads. Each wallet then ran one
@@ -210,7 +215,7 @@ SPONSOR_SECRET=... node scripts/stress-100.mjs
 ```
 
 A fresh run generates fresh wallets; deleting the state file starts
-over. `cargo test` still passes 15/15 alongside this.
+over. `cargo test` passes 16/16 alongside this.
 
 ## Run it
 
@@ -254,7 +259,7 @@ Relayer Channels via `/api/send` instead.
 Routes: `/` landing, `/app` home (live demo vault read-only until you
 set up your own), `/app/onboard`, `/app/send`, `/app/holds`,
 `/app/holds/[id]`, `/app/guardian`, `/app/receive`, `/app/settings`,
-`/app/lock`, `/app/decoy`. Amounts are native XLM shown in dollars at a
+`/app/lock`, `/app/decoy` (plus decoy send/receive/settings), `/app/rescue`. Amounts are native XLM shown in dollars at a
 fixed, labelled demo rate of $0.10/XLM; every balance is read from
 chain. Demo holds last 2 minutes; production holds last 24 hours.
 
@@ -388,24 +393,18 @@ a hold.
 
 ### Publishing had its own failure modes
 
-The live site went up by direct upload to Vercel before the GitHub
-repo existed, because the GitHub app integration cannot create
-repositories, it can only push into ones that exist. The empty repo
-was created through the signed-in browser, then code was pushed in
-batches, the snapshot push route is text-only, so the 27 design and
-screenshot PNGs are still not in the repo, it fails on large batches
-(82 files at once was refused, about 15 at a time works), and it
-cannot write workflow files, so `ci.yml` was added through the web
-UI. First CI run then failed for an unrelated reason worth knowing:
-soroban-sdk 30 refuses a plain cargo wasm build and requires
-stellar-cli v30.0.0 or later, so CI installs the pinned CLI and
-builds the same way the deploy script does. Cost shape across all of
-this, setup dominates and ML-DSA operations are cheap, is measured
-in the 100-wallet section above.
+The live site went up by direct Vercel upload before the GitHub repo existed; code then went to GitHub in small text batches, and `ci.yml` plus the PNGs go through the web UI. First CI run also showed soroban-sdk 30 needs stellar-cli v30+ to build wasm, so CI installs the pinned CLI.
+
+## Security fixes before submission
+
+A pre-submission review found and fixed, each with its own commit: the sponsor endpoint would sign arbitrary host functions, so it now only sponsors Vaultline vault calls, allowed wasm deploys, and non-sponsor token transfers, rejects source-account authorizations, caps the resource fee, and returns 403 otherwise (Fix 1, plus the `release_pq` message fix in Fix 1b). The PIN gate now covers every `/app` route per tab, with a working decoy send/receive/settings and no route back to the real app in a duress tab (Fix 2). The contract got ~31-day TTL bumps on every action so it cannot be archived during judging, and `cancel_pq` (action tag 7) plus a `/app/rescue` page so the owner can cancel a robbery hold and withdraw everything with the vault key alone, no phone or guardian needed (Fix 3).
 
 ## Limitations, stated honestly
 
 - **Testnet only, not audited.** Do not use with real funds.
+- **Guardian notifications are not built.** No push, email, or messaging alerts; a guardian sees a hold or lockdown only when they open their watch link.
+- **The PIN gate is per-tab.** Unlock state lives in `sessionStorage`: closing the tab re-locks, 10 minutes idle re-locks, and over 60 seconds in the background re-locks. A duress tab can only reach the decoy screens.
+- **Duress lockdown in passkey mode still shows a fingerprint / Face ID prompt** to sign the lockdown, which limits how silent it can be (see below).
 - The transaction envelope is still Ed25519-signed by whichever account
   pays the fee, because the network itself is not post-quantum yet.
   What is post-quantum is the authorization to move vault funds above
@@ -428,9 +427,4 @@ Soroban (soroban-sdk 30), Protocol 30 ML-DSA (CAP-87), passkeys
 (secp256r1 via smart-account-kit / OpenZeppelin smart account),
 `@noble/post-quantum`, `@stellar/stellar-sdk` 17, Next.js 16.
 
-Design references are in `docs/design/`.
 
-> Note: the initial GitHub snapshot contains text files only, so the
-> design and screenshot PNGs under `docs/design/` and
-> `docs/screenshots/` are not in this repo yet. They will be added;
-> meanwhile the live site above shows the current UI.

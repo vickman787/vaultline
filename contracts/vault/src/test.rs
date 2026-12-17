@@ -498,3 +498,19 @@ fn pq_msg_vectors_match_js() {
             .ml_dsa_65_verify(&pk, &msg, &sig, &Bytes::from_slice(&env, PQ_CONTEXT));
     }
 }
+
+#[test]
+fn cancel_pq_cancels_without_phone_and_rejects_other_actions() {
+    let f = setup();
+    let id = f.vault().request(&f.recipient, &(400 * XLM));
+    let sig = f.sign(ACTION_CANCEL, 0, Some(&f.recipient), 400 * XLM, id, None);
+    f.vault().cancel_pq(&id, &0, &sig);
+    assert_eq!(f.vault().hold(&id).status, HoldStatus::Cancelled);
+    f.env.ledger().set_timestamp(T0 + 121);
+    assert!(f.vault().try_execute(&id).is_err());
+    // A release signature can never be replayed as a cancel.
+    let id2 = f.vault().request(&f.recipient, &(10 * XLM));
+    let rel = f.sign(ACTION_RELEASE, 1, Some(&f.recipient), 10 * XLM, id2, None);
+    assert!(f.vault().try_cancel_pq(&id2, &1, &rel).is_err());
+    assert_eq!(f.vault().hold(&id2).status, HoldStatus::Pending);
+}
