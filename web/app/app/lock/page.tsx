@@ -1,5 +1,6 @@
 'use client';
 import { Suspense, useState } from 'react';
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Dial } from '@/components/Dial';
 import { AppHeader } from '@/components/Shell';
@@ -49,6 +50,8 @@ function LockInner() {
       {err && <div className="err" style={{ width: '100%' }}>{err}</div>}
       <button className="btn btn-mint" style={{ maxWidth: 260, marginTop: 22 }} disabled={busy || pin.length < 4} onClick={unlock}>
         {busy ? 'Unlocking…' : 'Unlock'}</button>
+      <p className="muted small" style={{ marginTop: 26 }}>
+        Lost your phone? <Link href="/app/rescue" style={{ textDecoration: 'underline' }}>Rescue your vault</Link> with your vault key.</p>
     </main>
   );
 }

@@ -5,8 +5,8 @@ export function browserRpcUrl(): string {
   return typeof window !== 'undefined' ? `${window.location.origin}/api/rpc` : RPC_URL;
 }
 export const NETWORK_PASSPHRASE = process.env.NEXT_PUBLIC_NETWORK_PASSPHRASE || 'Test SDF Network ; September 2015';
-export const VAULT_WASM_HASH = process.env.NEXT_PUBLIC_VAULT_WASM_HASH || '87daf667ea6e2b95aa85aaa797a1683ff47d286a1f01bd20cc28e879d625f6c1';
-export const DEMO_VAULT_ID = process.env.NEXT_PUBLIC_DEMO_VAULT_ID || 'CABDDLMMOBAW56OC3L2VRFUQ4UZDAT743BHOD2CPRWUPDACYP2JOVVAS';
+export const VAULT_WASM_HASH = process.env.NEXT_PUBLIC_VAULT_WASM_HASH || '26df3b80f01feae115d5b5d2ca2a5136405a1da8cbc560dbf3a747d89816222f';
+export const DEMO_VAULT_ID = process.env.NEXT_PUBLIC_DEMO_VAULT_ID || 'CCZK7IJXP4ELSJFUQNFUKWLYQWJXEPCHCKYQXNEMWD7XA4Y2VOI2WVSN';
 export const NATIVE_SAC = 'CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC';
 // OpenZeppelin smart account (stellar-accounts v0.8.0) + shared verifiers on testnet,
 // from smart-account-kit demo/.env.example (checked 2026-12-16).

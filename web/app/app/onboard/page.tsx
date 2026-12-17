@@ -25,6 +25,7 @@ export default function Onboard() {
   const [saved, setSaved] = useState(false);
   const [guardians, setGuardians] = useState('');
   const [done, setDone] = useState('');
+  const [copiedId, setCopiedId] = useState(false);
   const [resume, setResume] = useState<{ credentialId: string; contractId: string } | null>(null);
 
   useEffect(() => {
@@ -188,7 +189,18 @@ export default function Onboard() {
         )}
         {done && (
           <div style={{ marginTop: 16 }}>
-            <div className="ok">Your vault is live on testnet: {done}</div>
+            <div className="ok">Your vault is live on testnet.</div>
+            <label className="lbl" htmlFor="vault-id">Your vault ID</label>
+            <div style={{ display: 'flex', gap: 10 }}>
+              <input id="vault-id" className="input" value={done} readOnly
+                onFocus={(e) => e.target.select()} style={{ fontSize: 13 }} />
+              <button className="btn btn-mint" style={{ width: 'auto', flex: 'none' }} onClick={() => {
+                navigator.clipboard?.writeText(done).then(() => { setCopiedId(true); setTimeout(() => setCopiedId(false), 2000); }).catch(() => undefined);
+              }}>{copiedId ? 'Copied' : 'Copy'}</button>
+            </div>
+            <p className="muted small" style={{ margin: '12px 0 16px', lineHeight: 1.55 }}>
+              Save this with your vault key. You need both to rescue your money from another device
+              if this phone is lost.</p>
             <button className="btn btn-mint" onClick={() => router.push('/app')}>Open Vaultline</button>
             <p className="footnote">Next: tap Add money on Home to fund it from friendbot, then try a send over the limit.</p>
           </div>

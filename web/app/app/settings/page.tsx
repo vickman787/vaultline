@@ -157,6 +157,13 @@ export default function Settings() {
           <a className="mint" href={explorerContract(v.vaultId)} target="_blank" rel="noreferrer">{v.vaultId}</a>
           {v.isDemoVault ? ' (demo vault, not yours)' : ''}
         </p>
+        {!v.isDemoVault && (<>
+          <button className="btn" style={{ marginTop: 12 }} onClick={() => copyText(v.vaultId, 'vaultId')}>
+            {copied === 'vaultId' ? 'Vault ID copied' : 'Copy vault ID'}</button>
+          <p className="muted small" style={{ marginTop: 10, lineHeight: 1.55 }}>
+            Save this with your vault key. You need both to rescue your money from another device
+            if this phone is lost. <Link className="mint" href="/app/rescue">Open rescue</Link></p>
+        </>)}
         <p className="muted small" style={{ marginTop: 10 }}>
           Guardians: {!v.isDemoVault && !configReady ? 'reading…'
             : (v.isDemoVault ? v.config?.guardians ?? [] : currentGuardians).length

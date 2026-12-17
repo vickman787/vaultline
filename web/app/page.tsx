@@ -18,14 +18,15 @@ export default function Landing() {
           <span className="chip chip-mint">Stellar testnet demo · quantum-safe vault key</span>
           <h1 style={{ marginTop: 26 }}>The wallet that survives your worst day.</h1>
           <p>Phone snatched. Forced to unlock it. Pressured to send. With Vaultline, a thief only gets
-            today&apos;s spending money. Everything else is behind a key they don&apos;t have, a 24-hour
-            hold, and the people you trust.</p>
+            today&apos;s spending money. Everything else needs a key they don&apos;t have, or waits out a hold
+            (24 hours in production, 2 minutes in this testnet demo) that you or your guardians can cancel.</p>
           <div className="btns">
             <Link className="btn btn-mint" href="/app/onboard">Create your wallet</Link>
             <a className="btn" href="#how">See how it works</a>
           </div>
           <p className="footnote">Testnet only, no real funds. Demo holds last 2 minutes so you can watch one release.
-            Just looking? <Link href="/app" style={{ textDecoration: 'underline' }}>View the demo vault</Link> first.</p>
+            Just looking? <Link href="/app" style={{ textDecoration: 'underline' }}>View the demo vault</Link> first.
+            Lost your phone? <Link href="/app/rescue" style={{ textDecoration: 'underline' }}>Rescue your vault</Link> with your vault key.</p>
         </div>
         <div className="phonemock" aria-label="Example held transfer (sample)">
           <div className="muted small" style={{ marginBottom: 18 }}>Transfer on hold · sample</div>
@@ -37,7 +38,7 @@ export default function Landing() {
             </div>
           </div>
           <div className="card" style={{ marginTop: 22, padding: '6px 16px' }}>
-            <div className="row"><span className="mint">✓</span> Guardian notified <span className="muted small" style={{ marginLeft: 'auto' }}>Seen</span></div>
+            <div className="row"><span className="mint">✓</span> Guardians can cancel from their watch view <span className="muted small" style={{ marginLeft: 'auto' }}>No alerts yet</span></div>
             <div className="row"><span className="mint">✓</span> Money stays in your vault <span className="muted small" style={{ marginLeft: 'auto' }}>Locked</span></div>
           </div>
           <button className="btn btn-outline-amber" style={{ marginTop: 16 }}>Cancel this transfer</button>
@@ -60,9 +61,9 @@ export default function Landing() {
         <h2>Three layers between a thief and your savings.</h2>
         <div className="grid3">
           {[
-            ['01', 'Two keys, one vault', 'Face ID covers small daily spending. Anything bigger needs your quantum-safe vault key, kept on paper or with someone you trust, never on the phone.'],
-            ['02', 'A 24-hour hold', 'No vault key? A big transfer waits a full day before it moves. Nothing on the phone can make it faster, so there’s no point forcing you.'],
-            ['03', 'A duress PIN', 'Unlock with your second PIN and the app shows a small decoy balance, while your vault locks down and guardians get an alert.'],
+            ['01', 'Two keys, one vault', 'Face ID covers small daily spending, up to a limit the vault contract enforces. Anything bigger needs your post-quantum vault key, kept on paper or with someone you trust, never on the phone, or it waits out the hold below.'],
+            ['02', 'A cancellable hold', 'No vault key? A big transfer waits before it moves, 24 hours in production and 2 minutes in this testnet demo so you can watch it work. Nothing on the phone can make it faster, so there’s no point forcing you.'],
+            ['03', 'A duress PIN', 'Unlock with your second PIN and the app shows a small decoy balance, while your vault quietly locks down. Your guardians see the lockdown in their watch view.'],
           ].map(([n, t, d]) => <div className="landcard" key={n}><div className="num">{n}</div><h3>{t}</h3><p>{d}</p></div>)}
         </div>
       </section>
@@ -74,8 +75,9 @@ export default function Landing() {
             <h2>The people you trust can stop a bad transfer.</h2>
             <p className="muted" style={{ marginTop: 22, lineHeight: 1.6, fontSize: 17 }}>
               Pick up to three guardians. When a big transfer goes on hold, they see who it&apos;s going
-              to and why it looks unusual, and can cancel with one tap. They can never move or see the
-              rest of your money.</p>
+              to and why it looks unusual, and can cancel with one tap. There are no guardian alerts yet,
+              they check their watch link. They can never move your money, and the watch view shows
+              only pending holds, though chain data itself is public.</p>
           </div>
           <div className="landcard" style={{ background: 'var(--amber-bg)', borderColor: 'var(--amber)' }}>
             <div className="eyebrow amber" style={{ marginBottom: 12 }}>● NEEDS A LOOK · SAMPLE</div>
@@ -93,9 +95,9 @@ export default function Landing() {
         <div className="grid4">
           {[
             ['Post-quantum vault key', 'ML-DSA-65 signatures checked inside the Soroban vault contract (Protocol 30, CAP-87).'],
-            ['Passkey everyday key', 'Face ID or fingerprint smart account, no seed phrase, with a daily limit the contract enforces.'],
-            ['On-chain time lock', 'The 24-hour hold and guardian cancel live in the contract, not the app.'],
-            ['Duress lockdown', 'A second PIN opens a decoy and locks the vault on-chain. Only the vault key lifts it.'],
+            ['Passkey everyday key', 'Face ID or fingerprint smart account, no seed phrase. The daily limit is enforced by the vault contract, not the passkey account.'],
+            ['On-chain time lock', 'The hold (24 hours in production, 2 minutes in this demo) and guardian cancel live in the vault contract, not the app.'],
+            ['Duress lockdown', 'A second PIN opens a decoy and locks the vault on-chain. The vault key lifts it early, otherwise it expires on its own. In passkey mode the lockdown still shows a fingerprint prompt.'],
           ].map(([t, d]) => <div className="landcard" key={t}><h3>{t}</h3><p>{d}</p></div>)}
         </div>
         <p className="footnote" style={{ marginTop: 28, wordBreak: 'break-all' }}>
@@ -110,7 +112,7 @@ export default function Landing() {
         <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 26 }}><Dial size={84} fractionLeft={0.75} animate /></div>
         <h2 style={{ margin: '0 auto' }}>Lose the phone. Keep the money.</h2>
         <p className="muted" style={{ margin: '24px auto 34px', maxWidth: 520, lineHeight: 1.6 }}>
-          Try Vaultline on Stellar testnet with free test money. Start a big transfer, then cancel it as your own guardian.</p>
+          Try Vaultline on Stellar testnet with free test money. Start a big transfer, then cancel it with your vault key, or as a guardian you added.</p>
         <div style={{ display: 'flex', gap: 14, justifyContent: 'center', flexWrap: 'wrap' }}>
           <Link className="btn btn-mint" style={{ width: 'auto', padding: '16px 30px' }} href="/app/onboard">Create your wallet</Link>
           <a className="btn" style={{ width: 'auto', padding: '16px 30px' }} href="https://github.com/vickman787/vaultline" target="_blank" rel="noreferrer">View the code</a>

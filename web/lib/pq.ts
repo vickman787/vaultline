@@ -4,7 +4,7 @@ import { ml_dsa65 } from '@noble/post-quantum/ml-dsa.js';
 import { NETWORK_PASSPHRASE } from './config';
 
 export const PQ_CONTEXT = new TextEncoder().encode('VAULTLINE-v1');
-export const ACTION = { withdraw: 1, release: 2, endLockdown: 3, setGuardians: 4, setDailyLimit: 5, rotatePqKey: 6 } as const;
+export const ACTION = { withdraw: 1, release: 2, endLockdown: 3, setGuardians: 4, setDailyLimit: 5, rotatePqKey: 6, cancel: 7 } as const;
 
 export async function sha256(data: Uint8Array): Promise<Uint8Array> {
   return new Uint8Array(await crypto.subtle.digest('SHA-256', data as BufferSource));
