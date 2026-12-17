@@ -4,10 +4,13 @@ import { rateLimit } from '@/lib/server';
 // Same-origin JSON-RPC proxy to Stellar testnet RPC. Keeps the browser off
 // direct RPC (CORS/egress proof for judges) and lets us rate-limit.
 // Testnet only; method allowlist; no secrets involved.
+// sendTransaction is deliberately NOT proxied: nothing in the browser
+// needs it (writes go through /api/submit, the passkey kit talks to RPC
+// directly), and proxying it would make this a free transaction relay.
 const UPSTREAM = process.env.RPC_URL || 'https://soroban-testnet.stellar.org';
 const ALLOWED = new Set([
   'getHealth', 'getLatestLedger', 'getNetwork', 'getLedgerEntries',
-  'simulateTransaction', 'sendTransaction', 'getTransaction',
+  'simulateTransaction', 'getTransaction',
   'getTransactions', 'getEvents', 'getFeeStats', 'getVersionInfo',
 ]);
 export async function POST(req: Request) {

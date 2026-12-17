@@ -33,6 +33,8 @@ export default function HoldDetail({ params }: { params: Promise<{ id: string }>
   const mm = String(Math.floor((leftSecs % 3600) / 60)).padStart(2, '0');
   const ss = String(leftSecs % 60).padStart(2, '0');
   const cancelled = hold.status === 2;
+  const holdTo = hold.to;
+  const holdAmount = hold.amount;
 
   async function act(kind: 'cancel' | 'execute' | 'release') {
     setBusy(kind); setErr('');
@@ -48,7 +50,13 @@ export default function HoldDetail({ params }: { params: Promise<{ id: string }>
         if (!seed) throw new Error('Load the vault key first.');
         const cfg = await getConfig(v.vaultId);
         const { secretKey } = pqKeygen(seed);
-        const msg = await buildPqMessage({ vaultId: v.vaultId, action: ACTION.release, nonce: cfg.pq_nonce, holdId });
+        // The contract signs over the hold's recipient and amount too
+        // (release_pq: Some(&hold.to), hold.amount, hold_id). Omitting
+        // them made ML-DSA verification fail in the UI.
+        const msg = await buildPqMessage({
+          vaultId: v.vaultId, action: ACTION.release, nonce: cfg.pq_nonce,
+          to: holdTo, amount: holdAmount, holdId,
+        });
         r = await invoke(v.vaultId, 'release_pq', [vaultArgs.scU32(holdId), vaultArgs.scU64(cfg.pq_nonce), vaultArgs.scBytes(pqSign(msg, secretKey))]);
       }
       setDone(r.hash); await v.refresh();

@@ -1,8 +1,114 @@
 // Server-only sponsor. Testnet only. The sponsor pays fees and is the
 // transaction source; it holds no user funds and cannot authorize vault
 // actions (owner/guardian/PQ checks happen in the contract).
-import { BASE_FEE, Keypair, Operation, TransactionBuilder, rpc, scValToNative, xdr } from '@stellar/stellar-sdk';
-import { NETWORK_PASSPHRASE, RPC_URL } from './config';
+//
+// Sponsor policy (Fix 1): being the transaction source means the sponsor's
+// envelope signature also satisfies any source-account authorization entry,
+// so an unrestricted submit route lets a stranger move the sponsor's XLM
+// (confirmed locally with scripts/probe-sponsor.mjs before this policy).
+// submitSponsored therefore only sponsors:
+//   - invokes of contracts whose wasm hash is an allowed Vaultline vault
+//   - native-SAC transfers from an address other than the sponsor (decoy
+//     sweeps/sends; that address signs for itself)
+//   - createContract/createContractV2 of an allowed wasm (vault or smart
+//     account)
+// and rejects source-account auth entries except the sponsor authorizing
+// its own deploy of an allowed wasm. The FINAL auth (after
+// assembleTransaction fills simulated entries) is checked, not just the
+// caller-supplied auth.
+import { Address, BASE_FEE, Keypair, Operation, TransactionBuilder, rpc, scValToNative, xdr } from '@stellar/stellar-sdk';
+import { ACCOUNT_WASM_HASH, ACCOUNT_WASM_HASH_LEGACY, NATIVE_SAC, NETWORK_PASSPHRASE, RPC_URL, VAULT_WASM_HASH } from './config';
+
+// Every vault wasm this app may sponsor (current + older vaults still in
+// use). Set ALLOWED_VAULT_WASM_HASHES="hash1,hash2" in Vercel env when the
+// vault wasm changes, so vaults people already made keep working.
+const VAULT_HASHES = new Set(
+  [VAULT_WASM_HASH, ...(process.env.ALLOWED_VAULT_WASM_HASHES || '').split(',')]
+    .map((h) => h.trim().toLowerCase()).filter(Boolean),
+);
+const DEPLOYABLE_HASHES = new Set(
+  [...VAULT_HASHES, ACCOUNT_WASM_HASH, ACCOUNT_WASM_HASH_LEGACY].map((h) => h.toLowerCase()),
+);
+const MAX_RESOURCE_FEE = 20_000_000n; // 2 XLM in stroops; vault init ≈ 0.15 XLM
+
+export class PolicyError extends Error {}
+
+const wasmCache = new Map<string, string | null>();
+async function contractWasmHash(contractId: string): Promise<string | null> {
+  if (wasmCache.has(contractId)) return wasmCache.get(contractId)!;
+  const key = xdr.LedgerKey.contractData(new xdr.LedgerKeyContractData({
+    contract: new Address(contractId).toScAddress(),
+    key: xdr.ScVal.scvLedgerKeyContractInstance(),
+    durability: xdr.ContractDataDurability.persistent,
+  }));
+  const res = await serverRpc.getLedgerEntries(key);
+  let hash: string | null = null;
+  const entry = res.entries[0];
+  if (entry && entry.val.type === 'contractData' && entry.val.contractData.val.type === 'scvContractInstance') {
+    const exe = entry.val.contractData.val.instance.executable;
+    if (exe.type === 'contractExecutableWasm') hash = exe.wasmHash.toString().toLowerCase();
+  }
+  wasmCache.set(contractId, hash);
+  return hash;
+}
+
+/** Returns true if the sponsor may authorize this call (only its own deploys). */
+async function checkPolicy(func: xdr.HostFunction, sponsor: string): Promise<boolean> {
+  if (func.type === 'hostFunctionTypeInvokeContract') {
+    const args = func.invokeContract;
+    const id = Address.fromScAddress(args.contractAddress).toString();
+    if (id === NATIVE_SAC) {
+      if (args.functionName.toString() !== 'transfer' || args.args.length !== 3) {
+        throw new PolicyError('Only token transfers are sponsored');
+      }
+      if (Address.fromScVal(args.args[0]).toString() === sponsor) {
+        throw new PolicyError('The sponsor cannot send funds');
+      }
+      return false;
+    }
+    const hash = await contractWasmHash(id);
+    if (!hash || !VAULT_HASHES.has(hash)) {
+      throw new PolicyError('Only Vaultline vault contracts are sponsored');
+    }
+    return false;
+  }
+  if (func.type === 'hostFunctionTypeCreateContract' || func.type === 'hostFunctionTypeCreateContractV2') {
+    const args = func.type === 'hostFunctionTypeCreateContractV2' ? func.createContractV2 : func.createContract;
+    const exe = args.executable;
+    if (exe.type !== 'contractExecutableWasm') throw new PolicyError('Only wasm deploys are sponsored');
+    if (!DEPLOYABLE_HASHES.has(exe.wasmHash.toString().toLowerCase())) throw new PolicyError('Unknown wasm');
+    const pre = args.contractIdPreimage;
+    if (pre.type !== 'contractIdPreimageFromAddress') throw new PolicyError('Unsupported deploy');
+    return Address.fromScAddress(pre.fromAddress.address).toString() === sponsor;
+  }
+  throw new PolicyError('Host function not sponsored');
+}
+
+/**
+ * The sponsor's signature may only authorize its own top-level deploy of an
+ * allowed wasm. Any other source-account entry would spend the sponsor's
+ * authority (e.g. a SAC transfer out of the sponsor). Address credentials
+ * naming the sponsor are rejected too: no legitimate flow needs them.
+ */
+function assertNoSponsorAuth(auth: xdr.SorobanAuthorizationEntry[], sponsor: string, sponsorMayDeploy: boolean) {
+  for (const entry of auth) {
+    const creds = entry.credentials;
+    if (creds.type === 'sorobanCredentialsAddress' || creds.type === 'sorobanCredentialsAddressV2') {
+      const addrCreds = creds.type === 'sorobanCredentialsAddress' ? creds.address : creds.addressV2;
+      if (Address.fromScAddress(addrCreds.address).toString() === sponsor) {
+        throw new PolicyError('Request would spend the sponsor’s authority');
+      }
+      continue;
+    }
+    if (creds.type !== 'sorobanCredentialsSourceAccount') continue;
+    const fn = entry.rootInvocation.function.type;
+    const isDeploy = fn === 'sorobanAuthorizedFunctionTypeCreateContractHostFn'
+      || fn === 'sorobanAuthorizedFunctionTypeCreateContractV2HostFn';
+    if (!sponsorMayDeploy || !isDeploy || entry.rootInvocation.subInvocations.length > 0) {
+      throw new PolicyError('Request would spend the sponsor’s authority');
+    }
+  }
+}
 
 export const serverRpc = new rpc.Server(RPC_URL);
 let sponsor: Keypair | null = null;
@@ -24,15 +130,25 @@ export function rateLimit(req: Request, max = 30, windowMs = 60_000, bucket = 'd
 }
 export async function submitSponsored(funcB64: string, authB64: string[]) {
   const sponsorKp = getSponsor();
-  const account = await serverRpc.getAccount(sponsorKp.publicKey());
+  const sponsor = sponsorKp.publicKey();
   const func = xdr.HostFunction.fromXdr(funcB64, 'base64');
   const auth = authB64.map((a) => xdr.SorobanAuthorizationEntry.fromXdr(a, 'base64'));
+  const sponsorMayDeploy = await checkPolicy(func, sponsor);
+  assertNoSponsorAuth(auth, sponsor, sponsorMayDeploy);
+  const account = await serverRpc.getAccount(sponsor);
   const tx = new TransactionBuilder(account, { fee: BASE_FEE, networkPassphrase: NETWORK_PASSPHRASE })
     .addOperation(Operation.invokeHostFunction({ func, auth }))
     .setTimeout(120).build();
   const sim = await serverRpc.simulateTransaction(tx);
   if (rpc.Api.isSimulationError(sim)) throw new Error(sim.error);
+  if (BigInt(sim.minResourceFee) > MAX_RESOURCE_FEE) {
+    throw new PolicyError('Transaction too expensive to sponsor');
+  }
   const prepared = rpc.assembleTransaction(tx, sim).build();
+  // Check the FINAL auth: assembleTransaction fills in simulated entries
+  // when the caller supplied none, which is exactly how the drain worked.
+  const op = prepared.operations[0] as Operation.InvokeHostFunction;
+  assertNoSponsorAuth(op.auth ?? [], sponsor, sponsorMayDeploy);
   prepared.sign(sponsorKp);
   const sent = await serverRpc.sendTransaction(prepared);
   if (sent.status === 'ERROR') throw new Error(`send failed: ${JSON.stringify(sent.errorResult)}`);
