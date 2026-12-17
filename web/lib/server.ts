@@ -49,3 +49,46 @@ export async function submitSponsored(funcB64: string, authB64: string[]) {
 const jsonSafe = (v: unknown): unknown =>
   typeof v === 'bigint' ? v.toString() : Array.isArray(v) ? v.map(jsonSafe)
   : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v as object).map(([k, x]) => [k, jsonSafe(x)])) : v;
+
+/**
+ * Find the creation transaction for a smart-account wallet our sponsor
+ * deployed, by scanning recent sponsor transactions for a CreateContractV2
+ * whose derived contract id matches. Used to recover wallet-birth facts
+ * (hash + ledger) on devices where they were never recorded locally.
+ */
+export async function findWalletBirth(contractId: string): Promise<{ hash: string; ledger: number } | null> {
+  const { Address, StrKey, hash: sha256 } = await import('@stellar/stellar-sdk');
+  const sponsor = getSponsor().publicKey();
+  let url: string | null =
+    `https://horizon-testnet.stellar.org/accounts/${sponsor}/transactions?order=desc&limit=100`;
+  for (let page = 0; page < 5 && url; page++) {
+    const r: Response = await fetch(url);
+    if (!r.ok) return null;
+    const j: any = await r.json();
+    const records: any[] = j?._embedded?.records || [];
+    for (const rec of records) {
+      if (!rec.successful || !rec.envelope_xdr) continue;
+      let env: any;
+      try { env = xdr.TransactionEnvelope.fromXDR(rec.envelope_xdr, 'base64'); } catch { continue; }
+      for (const op of env?.v1?.tx?.operations || []) {
+        const func = op?.body?.invokeHostFunctionOp?.hostFunction;
+        const pre = func?.createContractV2?.contractIdPreimage?.fromAddress;
+        if (!pre?.address?.accountId?.ed25519?.value || !pre?.salt?.value) continue;
+        const deployer = StrKey.encodeEd25519PublicKey(Buffer.from(pre.address.accountId.ed25519.value));
+        const preimage = xdr.HashIdPreimage.envelopeTypeContractId(new xdr.HashIdPreimageContractId({
+          networkId: sha256(Buffer.from(NETWORK_PASSPHRASE)),
+          contractIdPreimage: xdr.ContractIdPreimage.contractIdPreimageFromAddress(
+            new xdr.ContractIdPreimageFromAddress({
+              address: new Address(deployer).toScAddress(),
+              salt: Buffer.from(pre.salt.value),
+            })),
+        }));
+        if (StrKey.encodeContract(sha256(preimage.toXdr())) === contractId) {
+          return { hash: rec.hash, ledger: rec.ledger };
+        }
+      }
+    }
+    url = records.length ? (j?._links?.next?.href || null) : null;
+  }
+  return null;
+}

@@ -8,7 +8,7 @@ import { LogoLink } from '@/components/Shell';
 import { DAILY_LIMIT_XLM, HOLD_SECS_DEMO, NATIVE_SAC, NETWORK_PASSPHRASE } from '@/lib/config';
 import { xlmToStroops } from '@/lib/format';
 import { exportVaultKey, pqKeygen, sha256 } from '@/lib/pq';
-import { getKit, passkeySupported } from '@/lib/passkey';
+import { connectPasskeyWallet, getKit, passkeySupported, recordWalletBirth, storedPasskeyWallet } from '@/lib/passkey';
 import { loadState, saveState } from '@/lib/store';
 import { deployVault, friendlyError, invoke, submitFunc, vaultArgs } from '@/lib/vault';
 
@@ -25,10 +25,17 @@ export default function Onboard() {
   const [saved, setSaved] = useState(false);
   const [guardians, setGuardians] = useState('');
   const [done, setDone] = useState('');
+  const [resume, setResume] = useState<{ credentialId: string; contractId: string } | null>(null);
 
   useEffect(() => {
     if (seed) QRCode.toDataURL(exportVaultKey(seed), { width: 280, margin: 1 }).then(setQr);
   }, [seed]);
+  // A passkey wallet may already exist on this device from an earlier
+  // attempt that failed after deploy (e.g. indexer provenance lag). Offer
+  // to continue with it instead of creating a duplicate passkey.
+  useEffect(() => {
+    if (!loadState().vaultId) storedPasskeyWallet().then(setResume).catch(() => undefined);
+  }, []);
 
   async function createPasskey() {
     setBusy('passkey'); setErr('');
@@ -37,14 +44,24 @@ export default function Onboard() {
       const kit = getKit();
       const created = await kit.createWallet('Vaultline', name.trim(), { autoSubmit: false });
       if (!created.relayerPayload) throw new Error('Expected relayer payload from createWallet.');
-      await submitFunc(created.relayerPayload.func, created.relayerPayload.auth);
-      // We submitted the deploy payload ourselves (sponsor route), so ask
-      // the kit to reconcile the stored credential against chain state
-      // before connecting (creation hash/ledger bookkeeping).
-      await kit.credentials.sync(created.credentialId).catch(() => undefined);
-      await kit.connectWallet({ credentialId: created.credentialId, contractId: created.contractId });
+      const deployed = await submitFunc(created.relayerPayload.func, created.relayerPayload.auth);
+      // Save identity BEFORE connecting so any connect failure is
+      // recoverable, and record wallet-birth facts: we submitted the
+      // deploy ourselves, so the kit does not know the creation
+      // hash/ledger and would otherwise depend on indexer provenance.
       saveState({ name: name.trim(), mode: 'passkey', owner: created.contractId, credentialId: created.credentialId, demoSecret: undefined });
+      await recordWalletBirth(created.credentialId, deployed.hash, deployed.ledger);
+      await connectPasskeyWallet(created.credentialId, created.contractId);
       setOwner(created.contractId); setMode('passkey'); setStep(2);
+    } catch (e) { setErr(friendlyError(e)); } finally { setBusy(''); }
+  }
+  async function resumePasskey() {
+    if (!resume) return;
+    setBusy('passkey'); setErr('');
+    try {
+      saveState({ name: name.trim() || loadState().name, mode: 'passkey', owner: resume.contractId, credentialId: resume.credentialId, demoSecret: undefined });
+      await connectPasskeyWallet(resume.credentialId, resume.contractId);
+      setOwner(resume.contractId); setMode('passkey'); setStep(2);
     } catch (e) { setErr(friendlyError(e)); } finally { setBusy(''); }
   }
   function createDemo() {
@@ -114,6 +131,13 @@ export default function Onboard() {
           <div style={{ marginTop: 18 }}>
             <label className="lbl" htmlFor="name">Your name</label>
             <input id="name" className="input" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" placeholder="Your name" required />
+            {resume && !owner && (
+              <div className="ok" style={{ marginTop: 16 }}>
+                A passkey wallet already exists on this device ({resume.contractId.slice(0, 8)}…). Continue with it, no new passkey needed.
+                <button className="btn btn-mint" style={{ marginTop: 12 }} onClick={resumePasskey} disabled={!!busy}>
+                  {busy === 'passkey' ? 'Connecting your wallet…' : 'Continue with my passkey wallet'}</button>
+              </div>
+            )}
             <button className="btn btn-mint" style={{ marginTop: 16 }} onClick={createPasskey} disabled={!!busy || !name.trim()}>
               {busy === 'passkey' ? 'Creating passkey wallet…' : 'Create passkey wallet with Face ID / fingerprint'}</button>
             <button className="btn btn-ghost" style={{ marginTop: 8 }} onClick={createDemo} disabled={!!busy || !name.trim()}>

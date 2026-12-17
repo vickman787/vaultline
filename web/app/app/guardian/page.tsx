@@ -6,7 +6,7 @@ import { AppHeader, BottomNav } from '@/components/Shell';
 import { useVault } from '@/components/useVault';
 import { explorerTx } from '@/lib/config';
 import { fmtUsdFromStroops, shortAddr, timeAgo } from '@/lib/format';
-import { getKit, passkeySupported } from '@/lib/passkey';
+import { connectPasskeyWallet, getKit, passkeySupported, recordWalletBirth } from '@/lib/passkey';
 import { loadState, saveState } from '@/lib/store';
 import { friendlyError, invoke, submitFunc, vaultArgs } from '@/lib/vault';
 
@@ -41,12 +41,12 @@ function GuardianInner() {
         saveState({ mode: 'passkey', owner: restored.contractId, credentialId: restored.credentialId });
       } else {
         const created = await kit.createWallet('Vaultline Guardian', 'Guardian', { autoSubmit: false });
-        if (created.relayerPayload) await submitFunc(created.relayerPayload.func, created.relayerPayload.auth);
-      // We submitted the deploy payload ourselves (sponsor route), so ask
-      // the kit to reconcile the stored credential against chain state
-      // before connecting (creation hash/ledger bookkeeping).
-      await kit.credentials.sync(created.credentialId).catch(() => undefined);
         saveState({ mode: 'passkey', owner: created.contractId, credentialId: created.credentialId });
+        if (created.relayerPayload) {
+          const deployed = await submitFunc(created.relayerPayload.func, created.relayerPayload.auth);
+          await recordWalletBirth(created.credentialId, deployed.hash, deployed.ledger);
+        }
+        await connectPasskeyWallet(created.credentialId, created.contractId);
       }
       location.reload();
     } catch (e) { setErr(friendlyError(e)); } finally { setBusy(''); }

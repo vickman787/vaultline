@@ -202,5 +202,6 @@ export function friendlyError(raw: unknown): string {
   const m = s.match(/Error\(Contract, #(\d+)\)/);
   if (m && ERRORS[Number(m[1])]) return ERRORS[Number(m[1])];
   if (/NotAllowedError|AbortError|user.*cancel|dismiss/i.test(s)) return 'Passkey prompt was dismissed.';
+  if (/WalletProvenanceError|provenance|indexer|birth claim/i.test(s)) return 'Your passkey wallet was created, but connecting it is taking longer than usual. Tap Continue with my passkey wallet to retry, do not create a new one.';
   return s.slice(0, 300) || 'Something went wrong.';
 }
