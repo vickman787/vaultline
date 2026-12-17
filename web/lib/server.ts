@@ -33,9 +33,13 @@ const MAX_RESOURCE_FEE = 20_000_000n; // 2 XLM in stroops; vault init ≈ 0.15 X
 
 export class PolicyError extends Error {}
 
-const wasmCache = new Map<string, string | null>();
+// Only real hashes are cached. A miss can be RPC lag right after a vault
+// deploy (init is the very next call); caching that null would 403 every
+// later call to the new vault for the life of this server instance.
+const wasmCache = new Map<string, string>();
 async function contractWasmHash(contractId: string): Promise<string | null> {
-  if (wasmCache.has(contractId)) return wasmCache.get(contractId)!;
+  const cached = wasmCache.get(contractId);
+  if (cached) return cached;
   const key = xdr.LedgerKey.contractData(new xdr.LedgerKeyContractData({
     contract: new Address(contractId).toScAddress(),
     key: xdr.ScVal.scvLedgerKeyContractInstance(),
@@ -48,7 +52,7 @@ async function contractWasmHash(contractId: string): Promise<string | null> {
     const exe = entry.val.contractData.val.instance.executable;
     if (exe.type === 'contractExecutableWasm') hash = exe.wasmHash.toString().toLowerCase();
   }
-  wasmCache.set(contractId, hash);
+  if (hash) wasmCache.set(contractId, hash); // never cache a miss
   return hash;
 }
 

@@ -7,6 +7,7 @@ import { VaultKeyImport } from '@/components/VaultKeyImport';
 import { explorerTx } from '@/lib/config';
 import { fmtUsdFromStroops, fmtXlm, shortAddr } from '@/lib/format';
 import { ACTION, buildPqMessage, pqKeygen, pqSign } from '@/lib/pq';
+import { isDuress, isUnlocked } from '@/lib/session';
 import { loadState } from '@/lib/store';
 import {
   friendlyError, getBalance, getConfig, getHolds, invoke, vaultArgs,
@@ -29,8 +30,15 @@ export default function Rescue() {
   const [err, setErr] = useState('');
   const [done, setDone] = useState<{ label: string; hash: string }[]>([]);
 
-  // Prefill from this device if it knows a vault (never the demo vault).
-  useEffect(() => { const s = loadState(); if (s.vaultId) setVaultId(s.vaultId); }, []);
+  // Prefill only when it can't leak the real vault: no PIN on this device,
+  // or this tab is already unlocked with the real PIN. Never in duress.
+  // (Rescue sits outside the PIN gate, so an unconditional prefill would
+  // show the real balance and holds behind the decoy with no PIN at all.)
+  useEffect(() => {
+    const s = loadState();
+    if (!s.vaultId || isDuress()) return;
+    if (!s.pin || isUnlocked()) setVaultId(s.vaultId);
+  }, []);
 
   const id = vaultId.trim();
   const idValid = StrKey.isValidContract(id);
@@ -112,6 +120,8 @@ export default function Rescue() {
         <input id="rescue-vault" className="input" value={vaultId}
           onChange={(e) => { setVaultId(e.target.value); setErr(''); }}
           placeholder="C…" autoComplete="off" autoCapitalize="none" spellCheck={false} />
+        {!vaultId && <p className="muted small" style={{ marginTop: 10 }}>
+          Type your vault ID. You saved it with your vault key, and it is also in Settings once you unlock Vaultline.</p>}
         {vaultId && !idValid && <p className="muted small" style={{ marginTop: 10 }}>
           That does not look like a vault ID yet. It is 56 characters and starts with C.
           You saved it with your vault key, and it is also in Settings on your old device.</p>}

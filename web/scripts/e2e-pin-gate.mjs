@@ -3,6 +3,8 @@
 // /app redirects to lock, real PIN opens Home (and honours ?next=),
 // duress PIN opens the decoy and every real route bounces back to it,
 // and a decoy Send settles on testnet. Screenshots -> docs/screenshots/.
+// Round 2 Fix A: /app/rescue must not prefill the real vault ID (or show
+// its balance/holds) on a locked device; prefill only once unlocked.
 import { chromium } from 'playwright-core';
 import { existsSync, mkdirSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -51,9 +53,29 @@ await waitText(page, /PINs saved on this device/);
 step('PINs saved, decoy created + funded');
 const state = await page.evaluate(() => JSON.parse(localStorage.getItem('vaultline:v1')));
 console.log('decoy', state.decoy.address);
+// Seed a real vault ID on this device (the demo vault stands in for the
+// owner's) so the Fix A rescue-prefill checks have something to leak.
+const SEEDED_VAULT = 'CCZK7IJXP4ELSJFUQNFUKWLYQWJXEPCHCKYQXNEMWD7XA4Y2VOI2WVSN';
+await page.evaluate((vaultId) => {
+  const s = JSON.parse(localStorage.getItem('vaultline:v1'));
+  s.vaultId = vaultId;
+  localStorage.setItem('vaultline:v1', JSON.stringify(s));
+}, SEEDED_VAULT);
 await page.goto(BASE + '/app');
 await page.waitForTimeout(1500);
 assert(new URL(page.url()).pathname === '/app', 'same tab stays unlocked after saving PINs');
+
+// 1b. Fix A: fresh (locked) tab at /app/rescue — no prefill, no balance/holds.
+const pRescue = await ctx.newPage();
+await pRescue.goto(BASE + '/app/rescue');
+await waitText(pRescue, /Lost your phone/);
+await pRescue.waitForTimeout(2500); // any (buggy) prefill + chain read would land
+assert((await pRescue.inputValue('#rescue-vault')) === '', 'locked device: rescue vault ID field empty');
+let rescueText = await pRescue.evaluate(() => document.body.innerText);
+assert(!rescueText.includes(SEEDED_VAULT) && !/Vault found|pending hold/.test(rescueText),
+  'locked device: rescue shows no real vault, balance or holds');
+assert(/Type your vault ID/.test(rescueText), 'locked device: rescue helper text shown');
+await pRescue.close();
 
 // 2. Fresh tab: /app -> lock; real PIN -> Home.
 const p2 = await ctx.newPage();
@@ -65,6 +87,13 @@ await p2.screenshot({ path: join(OUT, 'app-lock.png') });
 await unlock(p2, '1234');
 await p2.waitForURL((u) => u.pathname === '/app', { timeout: 30000 });
 assert(true, 'real PIN opens Home');
+
+// 2b. Fix A: unlocked tab at /app/rescue — vault ID pre-filled.
+await p2.goto(BASE + '/app/rescue');
+await waitText(p2, /Lost your phone/);
+await p2.waitForFunction(
+  (id) => document.querySelector('#rescue-vault')?.value === id, SEEDED_VAULT, { timeout: 30000 });
+assert(true, 'unlocked device: rescue vault ID pre-filled');
 
 // 3. Fresh tab deep link: ?next= honoured.
 const p3 = await ctx.newPage();
@@ -84,7 +113,7 @@ await waitText(p4, /Spending/);
 await p4.waitForTimeout(2500); // balance read
 await p4.screenshot({ path: join(OUT, 'app-decoy.png') });
 assert(true, 'duress PIN opens decoy');
-for (const route of ['/app', '/app/settings', '/app/holds', '/app/lock']) {
+for (const route of ['/app', '/app/settings', '/app/holds', '/app/lock', '/app/rescue']) {
   await p4.goto(BASE + route);
   await p4.waitForURL((u) => u.pathname === '/app/decoy', { timeout: 30000 });
   assert(true, `duress tab ${route} -> /app/decoy`);
