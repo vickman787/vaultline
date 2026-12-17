@@ -276,6 +276,133 @@ Checks: `node web/scripts/check-chain.mjs` (live reads + PQ message
 vectors byte-identical), `node web/scripts/e2e-demo.mjs` (full demo
 flow through the UI against testnet), `node web/scripts/screenshots.mjs`.
 
+## Build findings (2026-12-16 to 2026-12-17)
+
+What we learned building this, in the order it bit us. Claims here are
+tied to commits, deployment records, or the owner's own phone checks,
+not to how the design sheets said it would feel.
+
+### The post-quantum spike was a clean go
+
+Before building anything, we checked the one assumption the whole
+product rests on: Stellar testnet was live at protocol 30, and
+soroban-sdk 30 exposes CAP-87 ML-DSA verification as
+`env.crypto().ml_dsa_65_verify`. A signature from
+`@noble/post-quantum` verified on-chain in the spike contract
+(fee 19,394 stroops, 5,696-byte transaction, 3,108,348 CPU
+instructions, context `VAULTLINE-v1`), and tampered signatures and
+wrong contexts were rejected. ML-DSA-65 keys are big, 1,952-byte
+public key and 3,309-byte signature, but verification itself was
+cheap enough that no ML-DSA-44 or Ed25519 fallback was needed. The
+spike contract is still in the repo as evidence, see Testnet proof
+above.
+
+### The original spec had a replay flaw, and a few quiet gaps
+
+Reviewing the signed-message format before writing the contract found
+a real bug in our own brief: as specified, a vault-key signature
+authorizing one guardian set, or one replacement key, could be
+replayed with different new values, because the message did not bind
+what was being set. The fix is a trailing `extra_hash`, sha256 of
+the comma-joined guardian strkeys for `set_guardians` and sha256 of
+the new public key for `rotate_pq_key`, plus separate action tags so
+a signature for one setting can never be replayed as another. Rust,
+JavaScript, and the shared test vectors all rebuild the same bytes.
+
+Smaller findings in the same pass: the contract cannot read the
+network passphrase, so `network_id = sha256(passphrase)` is stored
+at `init` and the app must verify it before signing. Lockdown blocks
+spending and new hold requests entirely, and the owner can only
+extend a lockdown, never shorten it, ending it early takes the
+vault key. Two behaviours surfaced later by the 100-wallet run are
+documented there: `request()` does not check the vault balance, and
+`init` emits no event.
+
+### Passkeys: the library choice mattered less than the bookkeeping
+
+We picked smart-account-kit 0.11.1 over passkey-kit 0.20.1, mainly
+for the OpenZeppelin smart account underneath, the official tutorial
+path, and not pinning the app to SDK 16 while the rest of the stack
+was on 17. Full reasoning in `docs/passkey-decision.md`. The pipeline
+then proved out with a software P-256 authenticator, create account,
+deploy vault, deposit, spend, hold, cancel, all authorized by the
+passkey C-address. Two traps from that phase: `contextRuleIds` needs
+one rule id per auth context in the invocation tree, a flat `[0]`
+traps on deposit, and submitting a deploy payload yourself means
+reconciling the stored credential afterwards.
+
+The real phone found what the software authenticator could not. On
+2026-12-17 the owner's passkey wallet deployed successfully, then
+onboarding failed with `WalletProvenanceError`: the app had submitted
+the deploy through the sponsor route but never recorded the wallet's
+birth facts, creation transaction hash and ledger, so the kit fell
+back to an external indexer whose record for that wallet was
+incomplete. The fix records birth facts at deploy time
+(`recordWalletBirth`), saves the wallet identity before connecting so
+a failure is recoverable, and adds `/api/wallet-birth`, which finds
+the creation transaction in the sponsor's history so an already
+created wallet can be recovered without a duplicate passkey. A second
+phone bug followed the same shape: the kit's connected state is
+in-memory only, so after a refresh Add money failed with
+`WalletNotConnectedError`. Every signing path now reconnects first
+(`ensurePasskeyConnected`), and raw library errors are translated to
+plain language.
+
+### The first-user walk found what screenshots did not
+
+The app passed its own screenshot checks and still failed its first
+real user, the owner, within minutes on his phone. The sample person
+from the design mockups, Ada, was hardcoded as the default name, so
+every user would have been Ada. Wallet creation was buried behind a
+demo home screen. There was no logo in the app and no way back to
+the landing page, because the design sheets showed no header and we
+followed them too literally. Demo vault figures filled the home
+screen as if they were the user's money. The daily limit, $100 at
+the demo rate, showed as spending available even with an empty
+vault. The logo dial was static in the app header, though the
+animation existed on the landing page.
+
+Fixes, each redeployed and rechecked on the phone: the name comes
+from onboarding or stays neutral, wallet creation is the front door
+from the landing page and the no-wallet home, the logo sits on app
+screens and links back to the landing page, demo data sits behind an
+explicit view-demo toggle labelled not your money, spending available
+is capped at the actual vault balance, and the dial animates
+everywhere, respecting reduced-motion settings. The lesson we kept:
+walk the deployed app as a first-time user, in a fresh state, at
+phone width, before calling it tested.
+
+### Guardians: a watch link is not a guardian
+
+The guardian invite link only opens a read-only watch view of
+pending holds, which is public chain data anyway. It does not make
+anyone a guardian, and only an address the owner has added on-chain
+can cancel. The copy now says exactly that, and the link is renamed
+guardian watch link. A second gap: skipping guardians at onboarding
+left no way to add them later, even though the contract supported
+it. Settings now manages guardians, add or remove up to three, saved
+with an ML-DSA vault-key signature, proven end to end on testnet
+including replay rejection. Guardian notifications, push or
+messaging, are not built, a guardian must open the watch link to see
+a hold.
+
+### Publishing had its own failure modes
+
+The live site went up by direct upload to Vercel before the GitHub
+repo existed, because the GitHub app integration cannot create
+repositories, it can only push into ones that exist. The empty repo
+was created through the signed-in browser, then code was pushed in
+batches, the snapshot push route is text-only, so the 27 design and
+screenshot PNGs are still not in the repo, it fails on large batches
+(82 files at once was refused, about 15 at a time works), and it
+cannot write workflow files, so `ci.yml` was added through the web
+UI. First CI run then failed for an unrelated reason worth knowing:
+soroban-sdk 30 refuses a plain cargo wasm build and requires
+stellar-cli v30.0.0 or later, so CI installs the pinned CLI and
+builds the same way the deploy script does. Cost shape across all of
+this, setup dominates and ML-DSA operations are cheap, is measured
+in the 100-wallet section above.
+
 ## Limitations, stated honestly
 
 - **Testnet only, not audited.** Do not use with real funds.
