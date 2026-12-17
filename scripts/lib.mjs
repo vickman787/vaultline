@@ -166,6 +166,14 @@ export async function sendOperation(source, operation, label = 'tx') {
   return result;
 }
 
+/** Simulate a read and return the native return value. */
+export async function readCall({ source, contractId, method, args = [] }) {
+  const sim = await simulate({ source, contractId, method, args });
+  if (rpc.Api.isSimulationError(sim)) throw new Error(`${method}: simulation failed: ${sim.error}`);
+  return scValToNative(sim.result.retval);
+}
+export const isSimulationError = (sim) => rpc.Api.isSimulationError(sim);
+
 export function readDeployments() {
   const path = join(ROOT, 'deployments', 'testnet.json');
   return existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : {};

@@ -1,5 +1,6 @@
 'use client';
 import { Suspense, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Keypair } from '@stellar/stellar-sdk';
 import { AppHeader, BottomNav } from '@/components/Shell';
@@ -18,7 +19,8 @@ function GuardianInner() {
   const [err, setErr] = useState('');
   const [done, setDone] = useState('');
   const [vaultInput, setVaultInput] = useState(linkedVault || '');
-  const [inviteCopied, setInviteCopied] = useState(false);
+  const [watchCopied, setWatchCopied] = useState(false);
+  const [addrCopied, setAddrCopied] = useState(false);
   const pending = v.holds.filter((h) => h.status === 0);
   const lockdownActive = v.config !== null && Number(v.config.lockdown_until) > Math.floor(Date.now() / 1000);
   const lockdownEvent = lockdownActive ? v.events.find((e) => e.type === 'lockdown') : undefined;
@@ -88,7 +90,31 @@ function GuardianInner() {
           <button className="btn btn-mint" onClick={connectPasskey} disabled={!!busy}>Connect with passkey</button>
           <button className="btn btn-ghost" onClick={demoGuardian}>Use demo guardian account (testnet)</button>
         </>}
-        {me && <button className="btn" onClick={() => navigator.clipboard?.writeText(me)}>Copy my address to share</button>}
+        {me && <button className="btn" onClick={async () => {
+          await navigator.clipboard?.writeText(me);
+          setAddrCopied(true); setTimeout(() => setAddrCopied(false), 2000);
+        }}>{addrCopied ? 'Address copied' : 'Copy my address to share'}</button>}
+        {me && v.config && me === v.config.owner && (
+          <p className="muted small" style={{ marginTop: 12, lineHeight: 1.55 }}>
+            This is your own vault. To add or remove guardians, go to{' '}
+            <Link className="mint" href="/app/settings#guardians">Keys &amp; settings, Guardians</Link>.
+            Saving a change there needs your vault key.</p>
+        )}
+        {me && !amGuardian && v.config && me !== v.config.owner && (
+          <p className="muted small" style={{ marginTop: 12, lineHeight: 1.55 }}>
+            You are watching this vault, but you are <strong style={{ color: 'var(--text)' }}>not
+            a guardian yet</strong>. The watch link only lets you see pending holds, it does not
+            give you cancel power. Send your address above to the vault owner. Once they add it
+            in Settings and save with their vault key, this page will show you as listed and you
+            can cancel held transfers.</p>
+        )}
+        {!me && (
+          <p className="muted small" style={{ marginTop: 12, lineHeight: 1.55 }}>
+            This is a guardian watch link: it shows this vault&apos;s pending holds, which are
+            public chain data. It does not make you a guardian. Connect above to get your
+            guardian address, send it to the owner, and they add you in Settings with their
+            vault key. Only then can you cancel.</p>
+        )}
         <label className="lbl" htmlFor="vault">Vault to watch</label>
         <div style={{ display: 'flex', gap: 10 }}>
           <input id="vault" className="input" value={vaultInput} onChange={(e) => setVaultInput(e.target.value)} placeholder="C…" />
@@ -101,9 +127,12 @@ function GuardianInner() {
           <button className="chip chip-mint" style={{ border: 'none', cursor: 'pointer', flex: 'none', minHeight: 36 }}
             onClick={async () => {
               await navigator.clipboard?.writeText(`${location.origin}/app/guardian?vault=${v.vaultId}`);
-              setInviteCopied(true); setTimeout(() => setInviteCopied(false), 2000);
-            }}>{inviteCopied ? 'Copied' : 'Copy invite link'}</button>
+              setWatchCopied(true); setTimeout(() => setWatchCopied(false), 2000);
+            }}>{watchCopied ? 'Copied' : 'Copy guardian watch link'}</button>
         </div>
+        <p className="footnote">The watch link lets anyone open this guardian view and see pending
+          holds. It does not make them a guardian, only guardians the owner adds in Settings
+          with the vault key can cancel.</p>
       </section>
 
       {lockdownEvent && (

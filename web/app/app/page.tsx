@@ -144,7 +144,7 @@ export default function Home() {
       )}
       {msg && <div className={msg.kind}>{msg.text}</div>}
 
-      <Link href="/app/guardian" className="card" style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+      <Link href={v.isDemoVault ? '/app/guardian' : '/app/settings#guardians'} className="card" style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
         <span style={{ display: 'flex' }}>
           {(v.config?.guardians.length ? v.config.guardians : ['?']).slice(0, 3).map((g, i) => (
             <span key={i} className="avatar" style={{ marginLeft: i ? -12 : 0, border: '2px solid var(--surface)' }}>{g.slice(0, 2)}</span>

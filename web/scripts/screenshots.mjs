@@ -67,6 +67,15 @@ await page.waitForFunction(() => document.body.innerText.includes('available tod
 await page.waitForTimeout(2500); // chain reads
 await page.screenshot({ path: join(OUT, 'app-home-empty.png') });
 console.log('app-home-empty.png');
+// Guardian management in Settings, same seeded own-vault state: the
+// add-guardian input + invite steps must be visible, no demo data.
+await page.goto(BASE + '/app/settings#guardians', { waitUntil: 'networkidle' }).catch(() => undefined);
+await page.waitForFunction(() => document.body.innerText.includes('How to add a guardian'), null, { timeout: 30000 });
+await page.waitForTimeout(1500);
+await page.evaluate(() => document.getElementById('guardians')?.scrollIntoView());
+await page.waitForTimeout(600);
+await page.screenshot({ path: join(OUT, 'app-settings-guardians.png') });
+console.log('app-settings-guardians.png');
 // Decoy: a fresh context has no decoy in localStorage (real flow seeds one
 // at duress-PIN setup in Settings), so seed one pointing at a real funded
 // testnet account trimmed to ~62 XLM (~$6.20 at the demo rate), the same

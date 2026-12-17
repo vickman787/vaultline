@@ -217,6 +217,7 @@ export function friendlyError(raw: unknown): string {
   if (/SessionError|session.*expired/i.test(s)) return 'Your wallet session expired. Try again and approve the fingerprint prompt to reconnect.';
   if (/WebAuthnError|webauthn|authenticator/i.test(s)) return 'The passkey prompt failed on this device. Try again, or open Vaultline in your phone browser.';
   if (/SignerNotFoundError|PolicyNotFoundError/i.test(s)) return 'This wallet is not set up to sign that action yet. Refresh and try again.';
+  if (/ml_dsa|signature.*(invalid|verification)|verify.*signature/i.test(s)) return 'That vault key does not match this vault. Check you scanned or uploaded the right vault key and try again.';
   // Never surface a raw kit/library error class to the user.
   if (/^[A-Za-z]+Error:/.test(s)) return 'Something went wrong talking to your wallet. Refresh the page and try again.';
   return s.slice(0, 300) || 'Something went wrong.';

@@ -1,9 +1,15 @@
 // End-to-end demo-mode flow against testnet through the real UI:
 // onboard (labelled demo account) -> vault key download -> deploy+init ->
 // Add money -> under-limit spend -> over-limit hold -> cancel ->
-// over-limit vault-key withdraw. Requires app running at BASE_URL with a
-// funded SPONSOR_SECRET. Prints tx hashes only, never the seed.
+// over-limit vault-key withdraw -> add guardian in Settings with vault
+// key -> verify config + pq_nonce on chain -> replayed signature fails.
+// Requires app running at BASE_URL with a funded SPONSOR_SECRET.
+// Prints tx hashes only, never the seed.
 import { chromium } from 'playwright-core';
+import {
+  ACTION, Keypair, buildPqMessage, guardiansExtraHash, isSimulationError,
+  pqKeygen, pqSign, readCall, scBytes, scU64, scVecAddress, simulate,
+} from '../../scripts/lib.mjs';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -86,5 +92,43 @@ await page.getByRole('button', { name: 'Use', exact: true }).click();
 await page.click('text=Send now with vault key');
 await waitText(/Sent with vault key|Sent/i);
 step('pq withdraw done');
+// add a guardian later, from Settings, signed with the vault key
+const guardian = Keypair.random().publicKey();
+const ownerKp = Keypair.fromSecret(state.demoSecret);
+const readConfig = () => readCall({ source: ownerKp, contractId: state.vaultId, method: 'config' });
+const cfgBefore = await readConfig();
+if (cfgBefore.guardians.length !== 0) throw new Error(`fresh vault guardians not empty: ${cfgBefore.guardians}`);
+await page.goto(BASE + '/app/settings#guardians');
+await page.waitForTimeout(3000);
+await page.fill('#new-guardian', guardian);
+await page.getByRole('button', { name: 'Add', exact: true }).click();
+await waitText(/Save with your vault key/i);
+await page.fill('#paste-key', keyFile.seed);
+await page.getByRole('button', { name: 'Use', exact: true }).click();
+await page.click('text=Save guardians with vault key');
+await waitText(/Guardians updated/i);
+step('guardian added via settings');
+const cfgAfter = await readConfig();
+const guardiansAfter = cfgAfter.guardians.map(String);
+if (guardiansAfter.length !== 1 || guardiansAfter[0] !== guardian) {
+  throw new Error(`guardians after save should be exactly [${guardian}], got ${guardiansAfter}`);
+}
+if (BigInt(cfgAfter.pq_nonce) !== BigInt(cfgBefore.pq_nonce) + 1n) {
+  throw new Error(`pq_nonce ${cfgBefore.pq_nonce} -> ${cfgAfter.pq_nonce}, expected +1`);
+}
+console.log('guardians on chain', guardiansAfter, 'pq_nonce', String(cfgAfter.pq_nonce));
+// replay: same guardian set signed at the OLD nonce must now fail
+const seedBytes = new Uint8Array(Buffer.from(keyFile.seed.split(':').pop(), 'base64url'));
+const { secretKey } = pqKeygen(seedBytes);
+const replayMsg = buildPqMessage({
+  vaultId: state.vaultId, action: ACTION.setGuardians,
+  nonce: cfgBefore.pq_nonce, extraHash: guardiansExtraHash(guardiansAfter),
+});
+const replaySim = await simulate({
+  source: ownerKp, contractId: state.vaultId, method: 'set_guardians',
+  args: [scVecAddress(guardiansAfter), scU64(cfgBefore.pq_nonce), scBytes(pqSign(replayMsg, secretKey))],
+});
+if (!isSimulationError(replaySim)) throw new Error('replayed set_guardians signature was accepted');
+step('replayed guardian signature rejected');
 console.log('E2E DEMO OK', state.vaultId);
 await browser.close();
