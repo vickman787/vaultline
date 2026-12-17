@@ -28,6 +28,7 @@ export const ACTION = {
   setGuardians: 4,
   setDailyLimit: 5,
   rotatePqKey: 6,
+  cancel: 7,
 };
 
 export const sha256 = (data) => createHash('sha256').update(data).digest();

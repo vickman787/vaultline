@@ -31,6 +31,7 @@ const cases = [
     name: 'rotate_pq_key', action: ACTION.rotatePqKey, nonce: 5, to: '', amount: '0', holdId: 0,
     newPublicKeyHex: hex(publicKey2), extraHash: hex(rotateExtraHash(publicKey2)),
   },
+  { name: 'cancel', action: ACTION.cancel, nonce: 6, to, amount: '4000000000', holdId: 3, extraHash: null },
 ];
 
 for (const c of cases) {

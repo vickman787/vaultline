@@ -76,6 +76,24 @@ const hold1 = await call('holdCreated', owner, 'request', [scAddress(accounts.re
 console.log('hold id', hold1.returnValue);
 await call('guardianCancel', guardian, 'cancel', [scU32(hold1.returnValue), scAddress(accounts.guardian.publicKey)]);
 
+// 4b. Third hold, cancelled with the vault key alone (cancel_pq, Fix 3):
+//     no phone, no guardian. Fee payer is the recipient.
+const holdPq = await call('holdPqCreated', owner, 'request', [scAddress(accounts.recipient.publicKey), scI128(400n * STROOPS)]);
+{
+  const cfg0 = await read('config');
+  const n0 = Number(cfg0.pq_nonce);
+  const cancelMsg = buildPqMessage({
+    vaultId, action: ACTION.cancel, nonce: n0,
+    to: accounts.recipient.publicKey, amount: 400n * STROOPS, holdId: holdPq.returnValue,
+  });
+  await call('cancelPq', recipient, 'cancel_pq', [
+    scU32(holdPq.returnValue), scU64(n0), scBytes(pqSign(cancelMsg, pq.secretKey)),
+  ]);
+  const cancelled = await read('hold', [scU32(holdPq.returnValue)]);
+  console.log('cancel_pq hold status:', cancelled.status);
+  if (cancelled.status !== 'Cancelled' && cancelled.status !== 2) throw new Error('cancel_pq did not cancel');
+}
+
 // 5. Second hold, left to mature for the execute proof.
 const hold2 = await call('hold2Created', owner, 'request', [scAddress(accounts.recipient.publicKey), scI128(400n * STROOPS)]);
 const hold2State = await read('hold', [scU32(hold2.returnValue)]);

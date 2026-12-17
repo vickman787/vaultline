@@ -4,32 +4,32 @@
   "networkPassphrase": "Test SDF Network ; September 2015",
   "nativeSac": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
   "deployer": "GA5NVBGAV22IVJ6JH5TF3H2YQM7NETYFAH2OIYVHZBMLD7HCL5XJJWKC",
-  "spikeContractId": "CC42XORFO4H7RYZQ3XTVKRI4KRBTKXG3FEQDFV422NU6JQJH3LWIIV2J",
+  "spikeContractId": "CCP2VIIPFTETJ2SA25YS6BNZD62JQCQ4U37HWK23P5OKYOGRCTXF5MLK",
   "spikeWasmHash": "e4e5ebb3169dc862114f187557832d031646d29ef65b486f9e81f0a465edad5f",
-  "spikeUploadTx": "3b2dd61ccd187c73d383bb1d47f443ffa8a5d882cc1911fb7aa0a769925e919f",
-  "spikeDeployTx": "af62f5b4dfa7491941748e61a2cd2b71068fd60dcaecfb3d59efda8f8aa487dd",
-  "vaultContractId": "CABDDLMMOBAW56OC3L2VRFUQ4UZDAT743BHOD2CPRWUPDACYP2JOVVAS",
-  "vaultWasmHash": "87daf667ea6e2b95aa85aaa797a1683ff47d286a1f01bd20cc28e879d625f6c1",
-  "vaultUploadTx": "a7883b4a212e017a241d483f5c3e38d62ac6d2e36b32f6893bf9798ad7c9d1a2",
-  "vaultDeployTx": "eb1dbe8ff246bbc2eb2cbca71d49f63d71b74dd4e07464e8a308571230ec8706",
-  "deployedAt": "2026-12-16T13:06:14.098Z",
+  "spikeUploadTx": "a36bb1f0ebadf66069b0e5a955dd331766fa20d2ea0ae7552a23c5ceb2a35aa2",
+  "spikeDeployTx": "135faa994cd2d2fc3e4bdeff88cd1734597f7b9e0924cd84b2792ff6c4d7cf4d",
+  "vaultContractId": "CCZK7IJXP4ELSJFUQNFUKWLYQWJXEPCHCKYQXNEMWD7XA4Y2VOI2WVSN",
+  "vaultWasmHash": "26df3b80f01feae115d5b5d2ca2a5136405a1da8cbc560dbf3a747d89816222f",
+  "vaultUploadTx": "47b3bcf3152f46e99657806459ac7505688f63f13b32932ae69704d20f3fc1d7",
+  "vaultDeployTx": "de92379000704c89b8677434bf128f698a37b7734df18e6447969c1febdf8a3f",
+  "deployedAt": "2026-12-17T13:58:16.007Z",
   "spike": {
-    "contractId": "CC42XORFO4H7RYZQ3XTVKRI4KRBTKXG3FEQDFV422NU6JQJH3LWIIV2J",
-    "verifyTx": "04bebdc796d01e88fa81b6c958fd6db9ded0087941fbf2092515bd19ee99db22",
+    "contractId": "CCP2VIIPFTETJ2SA25YS6BNZD62JQCQ4U37HWK23P5OKYOGRCTXF5MLK",
+    "verifyTx": "957b875ca0fd4ee3c7a7e5ebf0f57bf26956811e86f9e78bed9abe3d80b1a479",
     "feeStroops": 19394,
     "txSizeBytes": 5696,
     "cpuInstructions": 3108348,
     "minResourceFee": 19294,
-    "ledger": 6280545,
+    "ledger": 6298450,
     "context": "VAULTLINE-v1",
     "publicKeyHex": "79522c8c35f1cf5c8d47e1aecf00055f1ecc17c0985850e69639905ead487ef38263a601a4884fe5ada442177f9aff9672ae678aeb930074c23c5cb97d05bf5d0ebca6d895a74fbea2ca14ffe8d28dbec1e834ae97e7b96dcfedb2313501061d189fdc59500f9a56ef33c4326dfbb0b7513efe9a243fbec2136b8d811d4c27112ba0a122376617e5e85d9eabf47b65964494b2edebe76f8835650d337d7f3df72f3b547c4a065cb712feb67b2550ed8b0a6bbfb2bfd2c335b86db4399b2cf1469da4bf415bdeeaa6b1d89ef43ee455170db2a72121ffe95c2301e276559efdc0d930503dc5804fe463545a5abc8008327131a308ab3cc2717c176622bd4c8203e5621515888a97078272d5e6a2317e2d34476f08e7ad476e401aa0bb477b748fc41a0570494b397b7b878c165de20c64b0a35d8e65c864a7825e0cea0d6072facd65f812b2acc63cc4d395e563bd49b9cca6f56413037068fb406b88dac37ad414df7e038ea9def7f52437c49e60a659c23a9f8536ba790d49e3fba36159db9a216fdc66f2be98fa2af19cea8775736b1eeaaeecdbb7fc3c5367d517ad952b7ee52bea384c5abe2811231121d703f4658dbbabe2cdf6e04aaed9987ad06c19231c1877d6b729aeaac982f660486a3998d3b790f6231364f543857e9099208d7252ec9b8d43e62f5936de6f951e96f136607a03b2caed127992cfedcf63647106437f07ea0ec44b93ab39a993e76aaa10e311511f11dc10db2c071bebbf3257aad532c9e4d7d3bd2657a7ec508bb81dfb0df279bf934724dc1b6375d54269634ba7be3bbaa77bb424ccbad0d9455e328074bb3af4600f51c1a1dcb0c5e1bca927276fc6615b01f01bbad5deeb4b38662af98f4be95a600fb43919cbaefe672ec7c4348b3245e05a24ed8711c596d705dd1fcba839cfa64ede6295067ee3eba9f6da23974bd5409bc7514f2056f725af97792612ca4623bac6585647638154df8ea1d578bea95e169994c8de9ea1f72266e0460e6fefa7b7608f969cf042390d3a8cc8f3f79295f33443a578414bf2d2fa4f30fec47269750bf7899ffb97699aacf98cff404f4c5f2f576ca7d0dac690bb397205fac6a5ff6d5d8883ed92686a3b905ea91b33b3a14a24ef50072f58a0165f005add4ce7fc0adc5df0dc7afd017a3492dd9ba57b49803d1661eb8f7eec8bc3616e0f66ad4def795e2e52b19551029f75cda563e0ad671bbd416fd17fd0c0c71f0b3d93fe32ab75481b3508f305947b81db3c50280f9dd648cc9c97244c3f50fec73010c8cea07cd0e0913aea56753492274a6692d18e09f083074fec2eac6743e459179ecb842936ed433610271dea5047b60b49b1dca0087af20a20830b8373d9c1be467bca6c172d0bc41f4d72c2d1042f223a30fc997ae85ad5dea40c05c2b30d6b0c710c8ce79245cf0392f0864f548cc81bb9ecdaa335e03eaf02bb14644cc5ddb022531302ddd838c053c401c85071beb9ebc9ff4b48f4ef0ab258f85f9d38e071870c271c5fba797a2aaa5f9b976e57ad54468f0fc5fd7144680e9e9c2e9bcf497468497d826756245b9048fe8d6fc290ed3f68bcb2ed55367c1a30e9bf6d48ed67610f27d6220e33a8f17f5f78b0eed5903ba9180cc87d320479584b0120926ca0de74e2804a8070374a48696ea0c379303e4ec094a175ebb1503a194ecc0719237414646dc6805c471289e7f5e33d37906816a7ff95322279f9228595ab6f6fcc1c3af3f684b52cf9138fdb7d2f97adaf82d0c1c76cd78089384b6a38b2f3f8dac052eeeb5787142395f6b2899adf475b40a6aa66886ce3e858cc443a3b3a9999b3a94302c4773baa4d0dfec37f2daa4d11e33688b3b7239153b54b2828456861a6e6f716a81dec1ee2863cbdcd328af85cbf9d399b6595c81a38ad09deaf3aa8cac81d31a673aae160aef02a261e450d5c4424575b3afcad314fdc8fea6dbb228b3bd880b223918e72bf47dd2a5bb3660949f7ed67ad227cf4fe1034bf5f2208f27e0a57c4bcfd2b7e7474370c7a8a24f718f670acd32470adca1b93b24e4a53511f4b904e5db74866dc432166c6727dc41ff396e470d4aa2c236e7891d17f70b8b3ca937390f13a9d6ea5335dc8f1cc1246034ad9ec0de203b65c291f64a5d6b06fb8ae1a096ccaa3f94f9f686a9f4ace6874334de20c7eacb9c42f8eeb77652676e92f36424d5f4e37e4fda8f97d7fc21482f7dab26931eecf1b81168bdf752f32f4c5fe0151613a1addaed881b379fa427a5b008e5cd9cac5016466e09a313dbfddc892098411e151944b9e7aaba835f00c2265b43045d234cf80e125a1a2374fed6bfce897ae2e0fdf3553b5e4cf3e70c756cc5e13a633152039b2f4c9c8c18417dcca085c48fc24e91a244092a92cac4b4b26822cd3305aa554b6d586cb1d8bde518eb17a2af71283c2e51fc228708bd773ce8cdb3fbc8ccba599a8a3d156d7272188199d8fccd95ac02ac24a22df48dc709aaf4c875ceeee31a989348f85b16e60fd1cfa6132347e683ae13f3082806024df41e81dcfeb6ee83ec8dd14802d34474d3cef7b535fe7bdbd29ca0661cbdb7a3f6be65ddb7769ae77a0471678cdd5d970e3e6230777855a775831d852dd2f0ec32edbc72e345c7d4da2a7d8845b75347fe9a49a757038102cf83aa9dafe75456931a3f02182bf11ca21c742b910907d2e54a9d98d36941d5eafe8f7c84d7ec4922ba79223532ebbc2860cbb249298b34dce70e761",
     "message": "Vaultline ML-DSA spike: verify me on testnet",
     "tamperedSignatureRejected": true,
     "wrongContextRejected": true,
-    "verifiedAt": "2026-12-16T13:06:19.083Z"
+    "verifiedAt": "2026-12-17T13:58:26.488Z"
   },
   "demo": {
-    "vaultContractId": "CABDDLMMOBAW56OC3L2VRFUQ4UZDAT743BHOD2CPRWUPDACYP2JOVVAS",
+    "vaultContractId": "CCZK7IJXP4ELSJFUQNFUKWLYQWJXEPCHCKYQXNEMWD7XA4Y2VOI2WVSN",
     "owner": "GBS34SBT4IXJRPM44QOYXBIMSOVQE4R537V5YPNEVCW4ZZXEFD5GK5SP",
     "guardian": "GBQYTJPK6HTW7JIDCKZA6PTOBAPLAEAOX2FXR5LMM4WN6RTMHXNEB5LH",
     "recipient": "GBESXESYFM7TLH4DKPSSKE2LGABNSD5XJDGDUCHV6IWWSCMIRYXNNYZM",
@@ -38,66 +38,78 @@
     "holdSecs": 120,
     "txs": {
       "init": {
-        "hash": "1f1a5138a1cc4fe92221e9eb7d001ec7363ca8245bf5b5f92694052a29a2e373",
-        "feeStroops": 1218111,
+        "hash": "6b891a8dba2e0cc95b2c58b7c94758dff4fc100e9580ab80dd3a5e9b5707ef2f",
+        "feeStroops": 262953959,
         "txSizeBytes": 4744,
-        "cpuInstructions": 834685
+        "cpuInstructions": 839286
       },
       "deposit": {
-        "hash": "1df7859fe330e17d8f7a770fa952c76fd5b2b4cc120dd303127765eaeb1e31f6",
-        "feeStroops": 483278,
+        "hash": "54a0aa09678cf4c587695584ddf0f3e99944570f06ac35f26371906b39cdc415",
+        "feeStroops": 588256,
         "txSizeBytes": 900,
-        "cpuInstructions": 922770
+        "cpuInstructions": 940866
       },
       "spend": {
-        "hash": "a36a919f026a9e76dabdf561ba089838108d2a3a25cb5921be391c11f716c129",
-        "feeStroops": 63196,
+        "hash": "6c9742adfc9ad542d664b032c98cd5cd20b712a20f60fd42f0c067089975ce34",
+        "feeStroops": 279337,
         "txSizeBytes": 736,
-        "cpuInstructions": 1012665
+        "cpuInstructions": 1030094
       },
       "holdCreated": {
-        "hash": "9cff59c7a6a4e6baa4258fe7c77e524bf72e1e9768e54d8b4f68894cc9b1026f",
-        "feeStroops": 157744,
+        "hash": "21c7bd9c9866aab1e47e01b08ce7a26a99a1599eb30e2856194c373bef725d18",
+        "feeStroops": 797506,
         "txSizeBytes": 612,
-        "cpuInstructions": 902862
+        "cpuInstructions": 923942
       },
       "guardianCancel": {
-        "hash": "b755c296da27272250827a3018a4503fcc2eb0b6756ee67238c3b6fa8a1c8b5b",
-        "feeStroops": 9116,
+        "hash": "a5c4ad6d64cf71ed5e0f6a5ac8c6b475e2803f6e5df7793d628b35ca5bbbb3ec",
+        "feeStroops": 9122,
         "txSizeBytes": 588,
-        "cpuInstructions": 870555
+        "cpuInstructions": 890960
+      },
+      "holdPqCreated": {
+        "hash": "33d593a38e49c8445a773da47707b138fa44a36f09423062e716933a56ed25f1",
+        "feeStroops": 797506,
+        "txSizeBytes": 612,
+        "cpuInstructions": 923942
+      },
+      "cancelPq": {
+        "hash": "3da53590cac42381a10e57455b15d5fe4911ec28fe3786883ecf3d957ec2e707",
+        "feeStroops": 19381,
+        "txSizeBytes": 3764,
+        "cpuInstructions": 3771749
       },
       "hold2Created": {
-        "hash": "facfb7e3b851de36a6702a93940f08d59d42157f2073ea88dc971d75658447e7",
-        "feeStroops": 157744,
+        "hash": "3e2d9bb767879dbc2d17331572584b34dab87f5c025365731ba8bf83607449a7",
+        "feeStroops": 797506,
         "txSizeBytes": 612,
-        "cpuInstructions": 902862
+        "cpuInstructions": 923942
       },
       "pqWithdraw": {
-        "hash": "62f27c86c7c9712e577793baec18c4a52d6436dacd07597e93f221951af9b99e",
-        "feeStroops": 22354,
+        "hash": "57790266c6c4ed3f73e41ebb26e4544485dc88850b0124f49d695e61841d8908",
+        "feeStroops": 22355,
         "txSizeBytes": 3944,
-        "cpuInstructions": 3837348
+        "cpuInstructions": 3840465
       },
       "lockdown": {
-        "hash": "d14733d4f5a4f4a1c19f5402b9d6a1d1f9e0d8e31c1032427119ee5d76e405f5",
-        "feeStroops": 9394,
+        "hash": "60c050b172bc7612b1354a265e4e00e54541c53b7550b8e3b30f7c48e54da6a0",
+        "feeStroops": 9395,
         "txSizeBytes": 432,
-        "cpuInstructions": 844079
+        "cpuInstructions": 847076
       },
       "endLockdown": {
-        "hash": "c7bda3aa3100ac3244a5bad38967d59c123977f179c26cc0c97fc58e7f94a1d5",
-        "feeStroops": 17410,
+        "hash": "7bdee181e980dd2cd5824d82fa7349080f3ebcf3a8ac4d1ad40ab19097198028",
+        "feeStroops": 17411,
         "txSizeBytes": 3680,
-        "cpuInstructions": 3621232
+        "cpuInstructions": 3624349
       },
       "holdExecuted": {
-        "hash": "e36b4a7853c2501d11f8501c10dc7ddd3a2e04741107b9b0c056c08d428ce66e",
-        "feeStroops": 13096,
+        "hash": "4c01fb2f53eb3f368ca1bcacd75b0d59a2074fe1da33189dce38e1b2c09e38b9",
+        "feeStroops": 13102,
         "txSizeBytes": 628,
-        "cpuInstructions": 1045205
+        "cpuInstructions": 1065182
       }
     },
-    "ranAt": "2026-12-16T13:09:14.834Z"
+    "ranAt": "2026-12-17T14:01:21.918Z"
   }
 }

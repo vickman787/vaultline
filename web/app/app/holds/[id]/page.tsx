@@ -36,7 +36,7 @@ export default function HoldDetail({ params }: { params: Promise<{ id: string }>
   const holdTo = hold.to;
   const holdAmount = hold.amount;
 
-  async function act(kind: 'cancel' | 'execute' | 'release') {
+  async function act(kind: 'cancel' | 'execute' | 'release' | 'cancelPq') {
     setBusy(kind); setErr('');
     try {
       let r;
@@ -44,6 +44,16 @@ export default function HoldDetail({ params }: { params: Promise<{ id: string }>
         const by = v.state.owner;
         if (!by) throw new Error('Connect the owner or guardian wallet on this device to cancel.');
         r = await invoke(v.vaultId, 'cancel', [vaultArgs.scU32(holdId), vaultArgs.scAddr(by)]);
+      } else if (kind === 'cancelPq') {
+        if (!seed) throw new Error('Load the vault key first.');
+        const cfg = await getConfig(v.vaultId);
+        const { secretKey } = pqKeygen(seed);
+        // cancel_pq signs over the hold's recipient and amount, like release.
+        const msg = await buildPqMessage({
+          vaultId: v.vaultId, action: ACTION.cancel, nonce: cfg.pq_nonce,
+          to: holdTo, amount: holdAmount, holdId,
+        });
+        r = await invoke(v.vaultId, 'cancel_pq', [vaultArgs.scU32(holdId), vaultArgs.scU64(cfg.pq_nonce), vaultArgs.scBytes(pqSign(msg, secretKey))]);
       } else if (kind === 'execute') {
         r = await invoke(v.vaultId, 'execute', [vaultArgs.scU32(holdId)]);
       } else {
@@ -93,17 +103,27 @@ export default function HoldDetail({ params }: { params: Promise<{ id: string }>
         <>
           <button className="btn btn-outline-amber" disabled={!!busy} onClick={() => act('cancel')}>
             {busy === 'cancel' ? 'Cancelling…' : 'Cancel this transfer'}</button>
-          <button className="btn" style={{ marginTop: 12 }} onClick={() => setShowKey(!showKey)}>Release now with vault key</button>
+          <button className="btn" style={{ marginTop: 12 }} onClick={() => setShowKey(!showKey)}>Use vault key</button>
           {showKey && <div style={{ marginTop: 16 }}>
-            {!seed ? <VaultKeyImport onSeed={setSeed} /> :
-              <button className="btn btn-mint" disabled={!!busy} onClick={() => act('release')}>Release with vault key</button>}
+            {!seed ? <VaultKeyImport onSeed={setSeed} /> : (<>
+              <button className="btn btn-mint" disabled={!!busy} onClick={() => act('release')}>
+                {busy === 'release' ? 'Releasing…' : 'Release now with vault key'}</button>
+              <button className="btn btn-outline-amber" style={{ marginTop: 12 }} disabled={!!busy} onClick={() => act('cancelPq')}>
+                {busy === 'cancelPq' ? 'Cancelling…' : 'Cancel with vault key'}</button>
+            </>)}
           </div>}
         </>
       )}
-      {hold.status === 0 && leftSecs === 0 && (
+      {hold.status === 0 && leftSecs === 0 && (<>
         <button className="btn btn-mint" disabled={!!busy} onClick={() => act('execute')}>
           {busy === 'execute' ? 'Releasing…' : 'Execute — send now'}</button>
-      )}
+        <button className="btn" style={{ marginTop: 12 }} onClick={() => setShowKey(!showKey)}>Cancel with vault key</button>
+        {showKey && <div style={{ marginTop: 16 }}>
+          {!seed ? <VaultKeyImport onSeed={setSeed} /> :
+            <button className="btn btn-outline-amber" disabled={!!busy} onClick={() => act('cancelPq')}>
+              {busy === 'cancelPq' ? 'Cancelling…' : 'Cancel with vault key'}</button>}
+        </div>}
+      </>)}
       <p className="footnote">Demo holds last 2 minutes; production holds last 24 hours. Anyone can execute after unlock, nobody can execute early or during lockdown.</p>
     </main>
   );
