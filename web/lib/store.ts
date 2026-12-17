@@ -13,6 +13,12 @@ export interface VaultlineState {
   decoy?: { address: string; secret: string };
   pin?: { salt: string; hash: string };
   duressPin?: { salt: string; hash: string };
+  // Pre-signed lockdown authorization, armed while the owner is present
+  // (Settings) so the duress PIN can submit it silently: no passkey prompt
+  // in front of a robber, and no dependence on that prompt being approved.
+  // It can only ever call lockdown(72h) on this vault; submitting it early
+  // locks the vault, which the vault key can lift. Single-use (auth nonce).
+  lockdownArm?: { vaultId: string; func: string; auth: string[]; expiresLedger: number };
   looksFine: Record<string, boolean>;
 }
 const KEY = 'vaultline:v1';

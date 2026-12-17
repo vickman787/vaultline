@@ -153,5 +153,59 @@ await p5.goto(BASE + '/app/onboard');
 await p5.waitForTimeout(1500);
 assert(new URL(p5.url()).pathname === '/app/onboard', 'onboard open');
 
+// 8. Duress lockdown actually lands on chain (regression: 2026-12-17 demo
+// recording, decoy opened but lockdown_until stayed 0 because signing at
+// duress time needed a passkey prompt nobody approved). Fresh demo vault,
+// PINs set in Settings (arms the pre-signed lockdown), duress PIN in a
+// fresh tab, then poll config() until lockdown_until is in the future.
+const ctx3 = await browser.newContext({ viewport: { width: 390, height: 844 }, acceptDownloads: true });
+const p6 = await ctx3.newPage();
+p6.on('pageerror', (e) => console.log('pageerror:', e.message.slice(0, 200)));
+await p6.goto(BASE + '/app/onboard');
+await p6.fill('#name', 'Duress E2E');
+await p6.click('text=Use a labelled demo account');
+await p6.click('text=Generate vault key');
+await Promise.all([p6.waitForEvent('download'), p6.click('text=Save vault key')]);
+await p6.check('input[type=checkbox]');
+await p6.click('button:has-text("Continue")');
+await p6.click('text=Deploy my vault');
+await waitText(p6, /Your vault is live|vault is live/i);
+const duressState = await p6.evaluate(() => JSON.parse(localStorage.getItem('vaultline:v1')));
+console.log('duress e2e vault', duressState.vaultId);
+await p6.click('text=Open Vaultline');
+await p6.goto(BASE + '/app/settings');
+await waitText(p6, /App PIN/);
+await p6.fill('#pin', '1234');
+await p6.fill('#duress', '9999');
+await p6.click('button:has-text("Save PINs")');
+await waitText(p6, /Silent lockdown armed/);
+assert(true, 'saving PINs arms the silent lockdown');
+const armed = await p6.evaluate(() => JSON.parse(localStorage.getItem('vaultline:v1')).lockdownArm);
+assert(armed && armed.vaultId === duressState.vaultId, 'pre-signed lockdown stored for this vault');
+const p7 = await ctx3.newPage();
+await p7.goto(BASE + '/app');
+await p7.waitForURL(/\/app\/lock/, { timeout: 30000 });
+await unlock(p7, '9999');
+await p7.waitForURL((u) => u.pathname === '/app/decoy', { timeout: 30000 });
+assert(true, 'duress PIN opens decoy (own vault)');
+const { Account, BASE_FEE, Contract, Networks, TransactionBuilder, rpc, scValToNative } =
+  await import('@stellar/stellar-sdk');
+const rpcServer = new rpc.Server('https://soroban-testnet.stellar.org');
+let lockdownUntil = 0n;
+for (let i = 0; i < 20 && lockdownUntil === 0n; i++) {
+  await new Promise((r) => setTimeout(r, 3000));
+  const tx = new TransactionBuilder(
+    new Account('GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF', '0'),
+    { fee: BASE_FEE, networkPassphrase: Networks.TESTNET })
+    .addOperation(new Contract(duressState.vaultId).call('config')).setTimeout(60).build();
+  const sim = await rpcServer.simulateTransaction(tx);
+  if (!rpc.Api.isSimulationError(sim)) {
+    lockdownUntil = BigInt(scValToNative(sim.result.retval).lockdown_until);
+  }
+}
+console.log('lockdown_until', String(lockdownUntil), 'now', Math.floor(Date.now() / 1000));
+assert(lockdownUntil > BigInt(Math.floor(Date.now() / 1000)),
+  'duress PIN sets lockdown_until in the future on chain');
+
 await browser.close();
 console.log('E2E PIN GATE: ALL PASS');

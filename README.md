@@ -404,16 +404,15 @@ A pre-submission review found and fixed, each with its own commit: the sponsor e
 - **Testnet only, not audited.** Do not use with real funds.
 - **Guardian notifications are not built.** No push, email, or messaging alerts; a guardian sees a hold or lockdown only when they open their watch link.
 - **The PIN gate is per-tab.** Unlock state lives in `sessionStorage`: closing the tab re-locks, 10 minutes idle re-locks, and over 60 seconds in the background re-locks. A duress tab can only reach the decoy screens.
-- **Duress lockdown in passkey mode still shows a fingerprint / Face ID prompt** to sign the lockdown, which limits how silent it can be (see below).
+- **Duress lockdown is pre-armed in Settings.** The owner pre-signs the `lockdown(72h)` authorization while setting PINs, so the duress PIN submits it with no fingerprint prompt to dismiss (signing at duress time failed silently in the 2026-12-17 demo recording when the prompt was never approved, and the vault stayed unlocked). The pre-signed entry is single-use, bound to that one call, and expires after about a month; Settings shows when to re-arm. Extracted from the device it can only lock the vault, which the vault key lifts. Devices that set PINs before this change must tap "Arm silent lockdown" in Settings once; until then the old live-signing fallback applies.
 - The transaction envelope is still Ed25519-signed by whichever account
   pays the fee, because the network itself is not post-quantum yet.
   What is post-quantum is the authorization to move vault funds above
   the daily limit.
 - The duress PIN is a mitigation, not a guarantee: a determined
   attacker who knows the app could suspect a decoy. PINs are stored as
-  salted hashes on the device only. In passkey mode the silent lockdown
-  still needs a passkey approval, which limits how silent it can be;
-  in demo mode it signs immediately. The decoy shows a real small
+  salted hashes on the device only. The silent lockdown is pre-signed in
+  Settings (above), so no passkey prompt appears at duress time. The decoy shows a real small
   testnet balance, no vault and no guardians.
 - Private receive via ML-KEM stealth addresses is a stretch goal and
   is **not** shipped; no claim is made for it until it works end to end.

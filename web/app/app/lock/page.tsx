@@ -6,7 +6,7 @@ import { Dial } from '@/components/Dial';
 import { AppHeader } from '@/components/Shell';
 import { enterDuress, touchUnlock } from '@/lib/session';
 import { loadState, pinMatches } from '@/lib/store';
-import { friendlyError, invoke, vaultArgs } from '@/lib/vault';
+import { fireLockdown, friendlyError } from '@/lib/vault';
 
 function LockInner() {
   const router = useRouter();
@@ -21,10 +21,12 @@ function LockInner() {
       if (await pinMatches(pin, s.duressPin)) {
         enterDuress();
         // Silently lock the real vault down, but never make the decoy wait
-        // for it: a slow chain or a passkey prompt must not stall the screen
-        // a robber is watching.
+        // for it. fireLockdown submits the authorization pre-signed in
+        // Settings, so there is no passkey prompt on this screen and
+        // nothing for a robber to dismiss; live signing is only a fallback
+        // for devices that never armed it.
         if (s.vaultId && s.owner) {
-          void invoke(s.vaultId, 'lockdown', [vaultArgs.scU64(72 * 3600)]).catch(() => undefined);
+          void fireLockdown().catch((e) => console.error('lockdown failed', e));
         }
         router.replace('/app/decoy');
         return;

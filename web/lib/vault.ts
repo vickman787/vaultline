@@ -8,7 +8,7 @@ import {
 } from '@stellar/stellar-sdk';
 import { DEMO_VAULT_ID, NATIVE_SAC, NETWORK_PASSPHRASE, VAULT_WASM_HASH, browserRpcUrl } from './config';
 import { ensurePasskeyConnected, getKit } from './passkey';
-import { loadState } from './store';
+import { loadState, saveState } from './store';
 
 const rpcUrl = browserRpcUrl();
 export const server = new rpc.Server(rpcUrl, { allowHttp: rpcUrl.startsWith('http://') });
@@ -113,7 +113,7 @@ export async function getEvents(vaultId: string, limit = 30): Promise<VaultEvent
 }
 
 // --- writes -----------------------------------------------------------------
-async function signAuthEntries(entries: xdr.SorobanAuthorizationEntry[]): Promise<string[]> {
+async function signAuthEntries(entries: xdr.SorobanAuthorizationEntry[], expiration?: number): Promise<string[]> {
   const state = loadState();
   const latest = await server.getLatestLedger();
   const out: string[] = [];
@@ -134,10 +134,10 @@ async function signAuthEntries(entries: xdr.SorobanAuthorizationEntry[]): Promis
       const countContexts = (inv: { subInvocations: unknown[] }): number =>
         1 + (inv.subInvocations as { subInvocations: unknown[] }[]).reduce((n, sub) => n + countContexts(sub), 0);
       const contextRuleIds = Array(countContexts(entry.rootInvocation as never)).fill(0);
-      const signed = await getKit().signAuthEntry(entry, { contextRuleIds });
+      const signed = await getKit().signAuthEntry(entry, { contextRuleIds, ...(expiration ? { expiration } : {}) });
       out.push(typeof signed === 'string' ? signed : signed.toXdr('base64'));
     } else if (state.demoSecret && Keypair.fromSecret(state.demoSecret).publicKey() === addr) {
-      const signed = await authorizeEntry(entry, Keypair.fromSecret(state.demoSecret), latest.sequence + 720, NETWORK_PASSPHRASE);
+      const signed = await authorizeEntry(entry, Keypair.fromSecret(state.demoSecret), expiration ?? latest.sequence + 720, NETWORK_PASSPHRASE);
       out.push(signed.toXdr('base64'));
     } else if (state.decoy && Keypair.fromSecret(state.decoy.secret).publicKey() === addr) {
       const signed = await authorizeEntry(entry, Keypair.fromSecret(state.decoy.secret), latest.sequence + 720, NETWORK_PASSPHRASE);
@@ -151,7 +151,7 @@ async function signAuthEntries(entries: xdr.SorobanAuthorizationEntry[]): Promis
 
 export async function submitFunc(func: string, auth: string[]): Promise<{ hash: string; ledger?: number; returnValue?: unknown }> {
   const r = await fetch('/api/submit', {
-    method: 'POST', headers: { 'content-type': 'application/json' },
+    method: 'POST', headers: { 'content-type': 'application/json' }, keepalive: true,
     body: JSON.stringify({ func, auth }),
   });
   const j = await r.json().catch(() => ({}));
@@ -221,4 +221,57 @@ export function friendlyError(raw: unknown): string {
   // Never surface a raw kit/library error class to the user.
   if (/^[A-Za-z]+Error:/.test(s)) return 'Something went wrong talking to your wallet. Refresh the page and try again.';
   return s.slice(0, 300) || 'Something went wrong.';
+}
+
+// --- duress lockdown: pre-armed, silent ------------------------------------
+// Signing lockdown at duress time needs a passkey prompt in front of the
+// robber; if it is dismissed, times out, or the tab is closed, the vault
+// never locks (found in demo recording 2026-12-17: decoy opened,
+// lockdown_until stayed 0). So the owner pre-signs the lockdown
+// authorization while setting PINs in Settings, and the duress PIN only
+// submits it. The signed entry is bound to lockdown(72h) on this vault,
+// single-use by auth nonce, and expires after ~31 days; Settings shows
+// when it needs re-arming. Worst case if extracted from the device:
+// someone locks your vault, and the vault key lifts it.
+export const LOCKDOWN_SECS = 72 * 3600;
+const ARM_LEDGERS = 535_680; // ~31 days at 5s ledgers
+
+export async function armLockdown(): Promise<boolean> {
+  const state = loadState();
+  if (!state.vaultId || !state.owner) return false;
+  const args = [scU64(LOCKDOWN_SECS)];
+  const sim = await simulateCall(state.vaultId, 'lockdown', args);
+  const latest = await server.getLatestLedger();
+  const expiresLedger = latest.sequence + ARM_LEDGERS;
+  const auth = await signAuthEntries(sim.result?.auth ?? [], expiresLedger);
+  const func = xdr.HostFunction.hostFunctionTypeInvokeContract(new xdr.InvokeContractArgs({
+    contractAddress: new Address(state.vaultId).toScAddress(), functionName: 'lockdown', args,
+  })).toXdr('base64');
+  saveState({ lockdownArm: { vaultId: state.vaultId, func, auth, expiresLedger } });
+  return true;
+}
+
+export async function lockdownArmStatus(): Promise<'armed' | 'missing' | 'expiring'> {
+  const state = loadState();
+  if (!state.lockdownArm || state.lockdownArm.vaultId !== state.vaultId) return 'missing';
+  try {
+    const latest = await server.getLatestLedger();
+    // Re-arm with a week to spare so it never lapses unnoticed.
+    return state.lockdownArm.expiresLedger - latest.sequence < 120_960 ? 'expiring' : 'armed';
+  } catch { return 'armed'; }
+}
+
+/** Fire the duress lockdown: pre-armed submit first, live signing as fallback. */
+export async function fireLockdown(): Promise<void> {
+  const state = loadState();
+  if (!state.vaultId || !state.owner) return;
+  const arm = state.lockdownArm;
+  if (arm && arm.vaultId === state.vaultId) {
+    try {
+      await submitFunc(arm.func, arm.auth);
+      saveState({ lockdownArm: undefined });
+      return;
+    } catch { saveState({ lockdownArm: undefined }); /* stale/used: fall through */ }
+  }
+  await invoke(state.vaultId, 'lockdown', [scU64(LOCKDOWN_SECS)]);
 }

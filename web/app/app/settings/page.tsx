@@ -11,7 +11,7 @@ import { shortAddr } from '@/lib/format';
 import { ACTION, buildPqMessage, pqKeygen, pqSign, sha256 } from '@/lib/pq';
 import { touchUnlock } from '@/lib/session';
 import { hashPin, loadState, saveState } from '@/lib/store';
-import { friendlyError, getConfig, getTokenBalance, invoke, sponsorAddress, vaultArgs } from '@/lib/vault';
+import { armLockdown, friendlyError, getConfig, getTokenBalance, invoke, lockdownArmStatus, sponsorAddress, vaultArgs } from '@/lib/vault';
 
 export default function Settings() {
   const v = useVault();
@@ -26,6 +26,7 @@ export default function Settings() {
   const [draft, setDraft] = useState<string[] | null>(null);
   const [newGuardian, setNewGuardian] = useState('');
   const [copied, setCopied] = useState('');
+  const [armState, setArmState] = useState<'armed' | 'missing' | 'expiring' | ''>('');
   // Config must be this device's own vault before editing: on first load
   // useVault briefly reads the demo vault, and a draft seeded from that
   // list would carry demo guardians into a real save.
@@ -35,6 +36,16 @@ export default function Settings() {
   const shownGuardians = draft ?? currentGuardians;
   const guardiansDirty = draft !== null
     && (draft.length !== currentGuardians.length || draft.some((g, i) => g !== currentGuardians[i]));
+
+  useEffect(() => { lockdownArmStatus().then(setArmState).catch(() => undefined); }, [msg]);
+  async function rearm() {
+    setBusy('arm'); setErr(''); setMsg('');
+    try {
+      if (!await armLockdown()) throw new Error('Set up your vault on this device first, then arm the silent lockdown.');
+      setArmState('armed');
+      setMsg('Silent lockdown armed. The duress PIN will now lock your vault with no fingerprint prompt.');
+    } catch (e) { setErr(friendlyError(e)); } finally { setBusy(''); }
+  }
 
   // Home "Manage" lands here: /app/settings#guardians
   useEffect(() => {
@@ -126,7 +137,15 @@ export default function Settings() {
       } catch { /* decoy still works with a larger balance */ }
     }
     saveState(patch);
-    setMsg('PINs saved on this device (salted hashes only). Vaultline will now ask for your PIN when it opens.');
+    // Arm the silent lockdown now, while the owner is present: pre-sign the
+    // lockdown authorization so the duress PIN submits it with no passkey
+    // prompt. If arming fails, say so plainly instead of claiming silence.
+    let armNote = '';
+    if ((duress || loadState().duressPin) && loadState().vaultId && loadState().owner) {
+      try { armNote = await armLockdown() ? ' Silent lockdown armed: the duress PIN locks your vault with no fingerprint prompt.' : ''; }
+      catch { armNote = ' Silent lockdown could not be armed just now; use the Arm button below before relying on the duress PIN.'; }
+    }
+    setMsg('PINs saved on this device (salted hashes only). Vaultline will now ask for your PIN when it opens.' + armNote);
     setPin(''); setDuress('');
   }
   async function endLockdown() {
@@ -261,11 +280,24 @@ export default function Settings() {
         <label className="lbl" htmlFor="duress">Duress PIN {v.state.duressPin ? '(set)' : ''}</label>
         <input id="duress" className="input" inputMode="numeric" type="password" value={duress} onChange={(e) => setDuress(e.target.value)} placeholder="Different from app PIN" />
         <button className="btn btn-mint" style={{ marginTop: 18 }} onClick={savePins}>Save PINs</button>
+        {v.state.duressPin && v.state.vaultId && armState && armState !== 'armed' && (
+          <div className="err" style={{ marginTop: 14 }}>
+            {armState === 'expiring'
+              ? 'Your silent lockdown authorization expires within a week. Re-arm it so the duress PIN keeps working with no fingerprint prompt.'
+              : 'Silent lockdown is not armed on this device. Arm it now, while you are here, so the duress PIN locks your vault with no fingerprint prompt in front of anyone.'}
+            <button className="btn btn-mint" style={{ marginTop: 12 }} disabled={!!busy} onClick={rearm}>
+              {busy === 'arm' ? 'Arming…' : 'Arm silent lockdown'}</button>
+          </div>
+        )}
+        {v.state.duressPin && armState === 'armed' && (
+          <p className="muted small" style={{ marginTop: 12 }}>Silent lockdown armed on this device. It renews here in Settings before it expires.</p>
+        )}
         {v.state.pin && <p className="muted small" style={{ marginTop: 12 }}>Vaultline will now ask for your PIN when it opens.</p>}
         <Link className="btn" style={{ marginTop: 12 }} href="/app/lock">Open lock screen</Link>
         <p className="footnote">Honest limit: a determined attacker who knows Vaultline could suspect a decoy.
-          The duress PIN is a mitigation, not a guarantee. In passkey mode the lockdown transaction still
-          needs your passkey approval; in demo mode it signs on-device.</p>
+          The duress PIN is a mitigation, not a guarantee. The lockdown authorization is pre-signed here
+          in Settings, so no fingerprint prompt appears when the duress PIN is used; it expires after
+          about a month and Settings asks you to re-arm it.</p>
       </section>
 
       {locked && (

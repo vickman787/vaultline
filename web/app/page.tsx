@@ -97,7 +97,7 @@ export default function Landing() {
             ['Post-quantum vault key', 'ML-DSA-65 signatures checked inside the Soroban vault contract (Protocol 30, CAP-87).'],
             ['Passkey everyday key', 'Face ID or fingerprint smart account, no seed phrase. The daily limit is enforced by the vault contract, not the passkey account.'],
             ['On-chain time lock', 'The hold (24 hours in production, 2 minutes in this demo) and guardian cancel live in the vault contract, not the app.'],
-            ['Duress lockdown', 'A second PIN opens a decoy and locks the vault on-chain. The vault key lifts it early, otherwise it expires on its own. In passkey mode the lockdown still shows a fingerprint prompt.'],
+            ['Duress lockdown', 'A second PIN opens a decoy and locks the vault on-chain. The vault key lifts it early, otherwise it expires on its own. The lockdown authorization is pre-signed in Settings, so no fingerprint prompt appears when the duress PIN is used.'],
           ].map(([t, d]) => <div className="landcard" key={t}><h3>{t}</h3><p>{d}</p></div>)}
         </div>
         <p className="footnote" style={{ marginTop: 28, wordBreak: 'break-all' }}>
