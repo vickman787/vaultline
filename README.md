@@ -115,6 +115,103 @@ signature from `@noble/post-quantum` verifies with the CAP-87 host
 function on testnet, and that tampered signatures and wrong contexts
 are rejected.
 
+## 100-wallet scenario testing (feedback, 2026-12-17)
+
+We ran 100 different wallets through different scenarios on testnet
+and documented what came back. Full machine-readable results, every
+wallet/vault address and every transaction hash:
+[`deployments/stress-100.json`](deployments/stress-100.json).
+Harness: [`scripts/stress-100.mjs`](scripts/stress-100.mjs).
+
+**Methodology, honestly scoped.** Each of the 100 owners is a software
+G-account wallet (the real passkey path is proven separately: a real
+phone passkey ceremony on the production domain, plus
+`web/scripts/passkey-hello.mjs`). Every owner deployed its **own vault**
+from the same wasm hash above, inited it with its own ML-DSA vault key,
+varied daily limits (0.5 / 1 / 2 XLM), hold times (8s where execution
+was tested, 90s elsewhere) and guardian sets (0–3 guardians), deposited,
+and verified `config()` / `balance()` reads. Each wallet then ran one
+primary scenario from a 17-scenario rotation, so every scenario was
+exercised by 5–6 independent wallets. Expected rejections were checked
+by simulation (81 of them), the same way a wallet discovers a rejection
+before paying a fee; everything else was submitted on-chain.
+
+**Result: 100/100 wallets passed.** 458 submitted transactions,
+22.45 XLM total fees, about 7 minutes of active run time at
+concurrency 8. Accounts were batch-created from the sponsor account
+(6 funding transactions, ~3,239 testnet XLM of starting balances);
+owners then paid their own fees and deposits.
+
+| Scenario | Wallets | Result | Sample tx |
+|---|---:|---|---|
+| Under-limit spend | 6 | pass | [0e7dd494…](https://stellar.expert/explorer/testnet/tx/0e7dd494e93e31b9ee16cd90cf6d79d94752f242a0e3ec6983730607066a8314) |
+| Cumulative limit boundary (exact limit ok, +1 stroop rejected) | 6 | pass | [5878e823…](https://stellar.expert/explorer/testnet/tx/5878e823d3baada529400fd9a7ea4707fe2cb1f62ba79b72f381ef3f0b0c3fe7) |
+| Hold, execute after wait | 6 | pass | [2f8018f0…](https://stellar.expert/explorer/testnet/tx/2f8018f094a2cf0f142824a64ba2a946db405948109d031e73159d333eba2842) |
+| Hold cancel by owner | 6 | pass | [29f0424a…](https://stellar.expert/explorer/testnet/tx/29f0424a76eba8afee8ce3ebb4a1082bc1c25944464b1106bffc6634cd4ad592) |
+| Hold cancel by guardian | 6 | pass | [4660f111…](https://stellar.expert/explorer/testnet/tx/4660f111501c2858fecbe2b40b816354d6aaf82c152d76656e4dfd8262c8122d) |
+| Non-guardian cancel rejected | 6 | pass | [dce6f9e4…](https://stellar.expert/explorer/testnet/tx/dce6f9e496db6f182535484b120a30754291dcbd7bd87781651a31e5eb00a6cb) |
+| PQ withdraw (ML-DSA) | 6 | pass | [8e249713…](https://stellar.expert/explorer/testnet/tx/8e24971362b127466f0120388d6ee39c301c19533662f33e22c8defa759b5b2b) |
+| PQ wrong key rejected | 6 | pass | simulation only |
+| PQ replay (same nonce) rejected | 6 | pass | [e5e3e467…](https://stellar.expert/explorer/testnet/tx/e5e3e46721575aec32ca58afae0db0d9f0fce7cb5761040708bf3be0e6d1f622) |
+| PQ wrong recipient rejected | 6 | pass | simulation only |
+| Lockdown blocks spend + request, PQ ends it | 6 | pass | [4d4277ce…](https://stellar.expert/explorer/testnet/tx/4d4277ce54b7a1c93b754d6eaa6506369391441d141ba5d5181656471507a970) |
+| Set guardians (PQ) + replay rejected | 6 | pass | [a536d0ad…](https://stellar.expert/explorer/testnet/tx/a536d0ade5246e3c77e2dc653869aa79531ecd0095cbb593d638b1d934e570fe) |
+| Rotate PQ key (old fails, new works) | 6 | pass | [96da0e96…](https://stellar.expert/explorer/testnet/tx/96da0e96b75c2613f0d8ce442ce628ab53d86c7e4cfa1b5b0c43b3485bb6c151) |
+| Set daily limit (PQ), spend above old limit | 6 | pass | [71f620a5…](https://stellar.expert/explorer/testnet/tx/71f620a5024bec326a370c2daf915ef08dac9ac6f750f640fb812eb2490d7918) |
+| Insufficient balance spend rejected | 6 | pass | [ff28d177…](https://stellar.expert/explorer/testnet/tx/ff28d177cb4ca6761989a4b260ef8c3a764bbc442bd2f65c2a50f1bf52806f4d) |
+| Double execute + cancel-after-execute rejected | 5 | pass | [d792f034…](https://stellar.expert/explorer/testnet/tx/d792f034ced76abd0c810991da27d408145480421bdb599962d653fbb3959ff3) |
+| Execute before unlock rejected | 5 | pass | [618a5fb9…](https://stellar.expert/explorer/testnet/tx/618a5fb9f4ed05015ed6652fdc473d1cdf414ab2180177ad86694258c368b104) |
+
+**Feedback the run surfaced**
+
+- **No contract bugs found.** Every authorization boundary held across
+  100 independent vaults: limit boundary at stroop precision, guardian
+  vs non-guardian cancel, PQ wrong-key / replay / wrong-recipient,
+  lockdown, key rotation.
+- **`request()` does not check the vault balance.** An unfunded hold
+  can be created; it only fails at `execute` if still unfunded (the
+  hold stays pending and can be cancelled or topped up). We kept this
+  behaviour deliberately, since the balance can change during a 24h
+  hold anyway, and the web app blocks over-balance amounts before
+  signing. Documented here so nobody mistakes a created hold for a
+  funded one.
+- **`init` emits no event.** Indexers and guardians must read
+  `config()` to discover a vault's owner/limit/guardians; every later
+  action (`deposit`, `spend`, `hold_created`, `hold_cancelled`,
+  `hold_executed`, `pq_withdraw`, `lockdown`, `lockdown_ended`,
+  `guardians_set`, `daily_limit_set`, `pq_key_rotated`) does emit one,
+  verified per scenario via `getEvents` (sample in the results file).
+- **Setup dominates cost, PQ operations are cheap.** Average fees:
+  `init` 0.148 XLM (66% of all fees, mostly storing the 1,952-byte
+  ML-DSA public key), `deposit` 0.058 XLM, vault deploy 0.007 XLM,
+  hold request 0.019 XLM, spend 0.007 XLM, guardian cancel
+  0.0009 XLM, and ML-DSA-authorized operations only ~0.0022 XLM
+  despite the 3,309-byte signature. A guardian cancelling a robbery
+  hold is effectively free; onboarding is the expensive step.
+- **Public RPC needs retries at concurrency.** One wallet hit a
+  transient "Account not found" from the testnet RPC for an account
+  that existed; the harness now retries that with backoff and the
+  wallet passed on resume. Any production client should do the same.
+- **Checkpointing matters.** The harness saves state after every
+  transaction and resumes without repeating steps, which is how the
+  one transient failure above was recovered without touching the
+  other 99 wallets.
+
+**Reproduce it** (testnet only; needs a funded sponsor account, see
+the web app section below, and roughly 3,300 testnet XLM of starting
+balances plus ~23 XLM of fees):
+
+```bash
+npm install
+SPONSOR_SECRET=... node scripts/stress-100.mjs
+# STRESS_WALLETS=100 STRESS_CONCURRENCY=8 are the defaults.
+# State/secrets: gitignored scripts/.local/stress-100-state.json
+# Summary: deployments/stress-100.json (rewritten each run)
+```
+
+A fresh run generates fresh wallets; deleting the state file starts
+over. `cargo test` still passes 15/15 alongside this.
+
 ## Run it
 
 Prerequisites: Rust with the `wasm32v1-none` target, `stellar` CLI
