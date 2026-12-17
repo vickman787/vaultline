@@ -16,7 +16,7 @@ export default function Home() {
   const [hideSpending, setHideSpending] = useState(false);
   const [showDemo, setShowDemo] = useState(false);
   const [busy, setBusy] = useState('');
-  const [msg, setMsg] = useState('');
+  const [msg, setMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   // Available today is capped by what is actually in the vault: a fresh
   // vault has the full daily limit unused but $0 to spend until funded.
   const limitLeft = v.config && v.spent !== null
@@ -29,14 +29,14 @@ export default function Home() {
   const pending = v.holds.filter((h) => h.status === 0);
 
   async function addMoney() {
-    if (!v.state.owner || v.isDemoVault) { setMsg('Set up your own vault first, then Add money funds it from friendbot.'); return; }
-    setBusy('add'); setMsg('');
+    if (!v.state.owner || v.isDemoVault) { setMsg({ kind: 'err', text: 'Set up your own vault first, then Add money funds it from friendbot.' }); return; }
+    setBusy('add'); setMsg(null);
     try {
       await fetch('/api/friendbot', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ address: v.state.owner }) });
       const r = await invoke(v.vaultId, 'deposit', [vaultArgs.scAddr(v.state.owner), vaultArgs.scI128(xlmToStroops(5000))]);
-      setMsg(`Added 5,000 XLM. Tx ${r.hash}`);
+      setMsg({ kind: 'ok', text: `Added 5,000 XLM. Tx ${r.hash}` });
       await v.refresh();
-    } catch (e) { setMsg(friendlyError(e)); } finally { setBusy(''); }
+    } catch (e) { setMsg({ kind: 'err', text: friendlyError(e) }); } finally { setBusy(''); }
   }
 
   return (
@@ -142,7 +142,7 @@ export default function Home() {
           </button>
         </div>
       )}
-      {msg && <div className="ok">{msg}</div>}
+      {msg && <div className={msg.kind}>{msg.text}</div>}
 
       <Link href="/app/guardian" className="card" style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
         <span style={{ display: 'flex' }}>

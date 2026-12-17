@@ -7,7 +7,7 @@ import {
   authorizeEntry, nativeToScVal, rpc, scValToNative, xdr,
 } from '@stellar/stellar-sdk';
 import { DEMO_VAULT_ID, NATIVE_SAC, NETWORK_PASSPHRASE, VAULT_WASM_HASH, browserRpcUrl } from './config';
-import { getKit } from './passkey';
+import { ensurePasskeyConnected, getKit } from './passkey';
 import { loadState } from './store';
 
 const rpcUrl = browserRpcUrl();
@@ -123,6 +123,12 @@ async function signAuthEntries(entries: xdr.SorobanAuthorizationEntry[]): Promis
     const addrCreds = creds.type === 'sorobanCredentialsAddress' ? creds.address : creds.addressV2;
     const addr = Address.fromScAddress(addrCreds.address).toString();
     if (state.mode === 'passkey' && addr === state.owner) {
+      // Kit connection is in-memory only; after a reload it must be
+      // restored (silently from the stored session when possible) or
+      // signAuthEntry throws WalletNotConnectedError. Central here so
+      // every passkey signing path is covered: deposit, spend, request,
+      // cancel, execute, guardian cancel, lockdown, init.
+      await ensurePasskeyConnected(state.owner, state.credentialId);
       // One rule id per auth context in the invocation tree (deposit has
       // two: vault.deposit + nested SAC transfer). Flat [0] traps #3014.
       const countContexts = (inv: { subInvocations: unknown[] }): number =>
@@ -198,10 +204,20 @@ const ERRORS: Record<number, string> = {
   12: 'That guardian is already listed.', 13: 'Check the setup values and try again.',
 };
 export function friendlyError(raw: unknown): string {
-  const s = String(raw ?? '');
+  const s = raw instanceof Error && raw.name !== 'Error' ? `${raw.name}: ${raw.message}`
+    : raw instanceof Error ? raw.message : String(raw ?? '');
   const m = s.match(/Error\(Contract, #(\d+)\)/);
   if (m && ERRORS[Number(m[1])]) return ERRORS[Number(m[1])];
-  if (/NotAllowedError|AbortError|user.*cancel|dismiss/i.test(s)) return 'Passkey prompt was dismissed.';
+  if (/NotAllowedError|AbortError|user.*cancel|dismiss/i.test(s)) return 'Passkey prompt was dismissed. Try again and approve the fingerprint prompt.';
+  if (/WalletNotConnectedError|wallet not connected/i.test(s)) return 'Your passkey wallet was not connected on this device. Refresh the page and try again, approve the fingerprint prompt if one appears.';
   if (/WalletProvenanceError|provenance|indexer|birth claim/i.test(s)) return 'Your passkey wallet was created, but connecting it is taking longer than usual. Tap Continue with my passkey wallet to retry, do not create a new one.';
+  if (/CredentialNotFoundError|credential.*not found|contract not found on-chain|may not have been deployed/i.test(s)) return 'No passkey for this wallet was found on this device. Open Vaultline on the phone where you created the wallet.';
+  if (/WalletOwnershipError|ownership/i.test(s)) return 'This device could not prove it owns that passkey wallet. Try again and approve the fingerprint prompt.';
+  if (/WalletAmbiguousError/i.test(s)) return 'More than one passkey wallet matched. Try again and pick the Vaultline passkey when prompted.';
+  if (/SessionError|session.*expired/i.test(s)) return 'Your wallet session expired. Try again and approve the fingerprint prompt to reconnect.';
+  if (/WebAuthnError|webauthn|authenticator/i.test(s)) return 'The passkey prompt failed on this device. Try again, or open Vaultline in your phone browser.';
+  if (/SignerNotFoundError|PolicyNotFoundError/i.test(s)) return 'This wallet is not set up to sign that action yet. Refresh and try again.';
+  // Never surface a raw kit/library error class to the user.
+  if (/^[A-Za-z]+Error:/.test(s)) return 'Something went wrong talking to your wallet. Refresh the page and try again.';
   return s.slice(0, 300) || 'Something went wrong.';
 }

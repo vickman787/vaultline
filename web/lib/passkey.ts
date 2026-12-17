@@ -87,6 +87,45 @@ export async function connectPasskeyWallet(credentialId: string, contractId: str
   throw lastErr;
 }
 
+let connecting: Promise<void> | null = null;
+
+/**
+ * Make sure the kit is connected to `owner` before signing.
+ *
+ * The kit's connected state is in-memory only: after a page reload or a
+ * fresh navigation it is disconnected, and signAuthEntry throws
+ * WalletNotConnectedError even though the wallet is set up on this device.
+ * Restore order, cheapest first:
+ * 1. Already connected to this wallet: nothing to do.
+ * 2. Silent session restore (kit.connectWallet() with no options): uses the
+ *    stored session (7-day expiry) and, for a credential this device has
+ *    already verified, needs NO fingerprint prompt. Signing itself still
+ *    prompts, which is the prompt the user expects.
+ * 3. Explicit connect with the saved credentialId/owner (birth recovery
+ *    included). This prompts only if the kit cannot locally approve the
+ *    credential, e.g. first connect on this device.
+ */
+export async function ensurePasskeyConnected(owner: string, credentialId?: string): Promise<void> {
+  const kit = getKit();
+  if (kit.isConnected && kit.contractId === owner) return;
+  if (connecting) { await connecting; if (kit.isConnected && kit.contractId === owner) return; }
+  connecting = (async () => {
+    const restored = await kit.connectWallet().catch(() => null);
+    if (restored?.contractId === owner && kit.isConnected) return;
+    let cred = credentialId;
+    if (!cred) {
+      const stored = await storedPasskeyWallet();
+      if (stored?.contractId === owner) cred = stored.credentialId;
+    }
+    if (!cred) throw new Error('WalletNotConnectedError: no passkey credential for this wallet on this device');
+    await connectPasskeyWallet(cred, owner);
+    if (!kit.isConnected || kit.contractId !== owner) {
+      throw new Error('WalletNotConnectedError: passkey wallet did not connect');
+    }
+  })();
+  try { await connecting; } finally { connecting = null; }
+}
+
 /** Stored passkey credential on this device, if any (for resume UI). */
 export async function storedPasskeyWallet(): Promise<{ credentialId: string; contractId: string } | null> {
   try {
