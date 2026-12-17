@@ -24,3 +24,20 @@ jobs:
           stellar --version
       - name: Build wasm
         run: stellar contract build
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Root deps (scripts + vector test)
+        run: npm ci
+      - name: JS message vectors match test-vectors/pq_msg.json
+        run: node --test scripts/pq-vectors.test.mjs
+      - name: Web typecheck + build
+        working-directory: web
+        run: |
+          npm ci
+          npx tsc --noEmit
+          npm run build
