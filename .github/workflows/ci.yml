@@ -6,11 +6,21 @@ jobs:
   contracts:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: wasm32v1-none
       - name: Contract tests
         run: cargo test --locked
+      # soroban-sdk 30 refuses a plain `cargo build` for wasm: its build
+      # script requires stellar-cli v30.0.0+ (STELLAR_CLI_VERSION), which
+      # `stellar contract build` sets. Install the pinned CLI and build
+      # the same way scripts/deploy.sh does.
+      - name: Install stellar-cli 30.0.1
+        run: |
+          curl -sL -o /tmp/stellar-cli.tar.gz https://github.com/stellar/stellar-cli/releases/download/v30.0.1/stellar-cli-30.0.1-x86_64-unknown-linux-gnu.tar.gz
+          tar xzf /tmp/stellar-cli.tar.gz -C /tmp
+          sudo install -m 0755 /tmp/stellar /usr/local/bin/stellar
+          stellar --version
       - name: Build wasm
-        run: cargo build --locked --target wasm32v1-none --release
+        run: stellar contract build
