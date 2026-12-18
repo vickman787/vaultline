@@ -1,12 +1,24 @@
 # Vaultline
 
-**The wallet that survives your worst day.** A Stellar wallet that survives robbery, coercion and future quantum computers.
-Passkey for small daily spending, a post-quantum ML-DSA vault key kept off the phone for anything bigger, or a cancellable on-chain hold.
-A duress PIN opens a decoy wallet while the real vault locks down. Built for **Stellar Hacks: Full Orbit**, testnet only, no real funds, by Verdikt Labs.
+[![CI](https://github.com/vickman787/vaultline/actions/workflows/ci.yml/badge.svg)](https://github.com/vickman787/vaultline/actions/workflows/ci.yml)
+![Stellar testnet](https://img.shields.io/badge/Stellar-testnet-0F766E)
+![CAP-87 ML-DSA-65](https://img.shields.io/badge/CAP--87-ML--DSA--65-5EEAD4)
+![contract tests](https://img.shields.io/badge/contract%20tests-16%2F16-1f6f43)
+![100 wallets](https://img.shields.io/badge/100%20wallets-100%2F100-1f6f43)
+[![live](https://img.shields.io/badge/live-vaultline.verdiktlabs.site-0F766E)](https://vaultline.verdiktlabs.site)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-- **Live app:** https://vaultline.verdiktlabs.site
-- **Demo video:** not yet recorded. Planned: 2-3 minutes on a real phone with a real Face ID / fingerprint passkey. No link until it exists.
-- **Key proof:** ML-DSA withdrawal [57790266c6c4…](https://stellar.expert/explorer/testnet/tx/57790266c6c4ed3f73e41ebb26e4544485dc88850b0124f49d695e61841d8908) · guardian cancel [a5c4ad6d64cf…](https://stellar.expert/explorer/testnet/tx/a5c4ad6d64cf71ed5e0f6a5ac8c6b475e2803f6e5df7793d628b35ca5bbbb3ec) · cancel with vault key alone (`cancel_pq`) [3da53590cac4…](https://stellar.expert/explorer/testnet/tx/3da53590cac42381a10e57455b15d5fe4911ec28fe3786883ecf3d957ec2e707) · demo vault contract `CCZK7IJXP4ELSJFUQNFUKWLYQWJXEPCHCKYQXNEMWD7XA4Y2VOI2WVSN`
+**A Stellar wallet that survives robbery, coercion and future quantum computers. Your phone can spend a little. It can never, on its own, empty the vault.**
+
+Passkey for small daily spending, a post-quantum ML-DSA-65 vault key kept off the phone for anything bigger, or a cancellable on-chain hold that gives a guardian time to stop a forced payment. A duress PIN opens a decoy wallet while the real vault locks down silently. Built for **Stellar Hacks: Full Orbit** by Verdikt Labs. **Testnet only, no real funds, not audited.**
+
+> **What it means for your money.** Someone takes your phone and forces a big send. The vault contract will not settle it: above your daily limit, the payment waits out a 24-hour hold (2 minutes in the demo) that you, a guardian, or your vault key can cancel. They force you to unlock the app, and the duress PIN shows them a small decoy wallet while the real vault locks on chain. Years from now, a quantum computer still cannot forge the ML-DSA signature that moves the big money, because that check runs inside the Soroban contract, not in the app.
+
+**Live now on Stellar testnet.** Create a passkey wallet, deploy your own vault, and watch a forced payment get stopped: **[vaultline.verdiktlabs.site](https://vaultline.verdiktlabs.site)** · demo vault `CCZK7IJXP4ELSJFUQNFUKWLYQWJXEPCHCKYQXNEMWD7XA4Y2VOI2WVSN` · [guardian watch view](https://vaultline.verdiktlabs.site/app/guardian) · [rescue a vault with the key alone](https://vaultline.verdiktlabs.site/app/rescue)
+
+**Demo video:** recorded, 2:31, narrated, real testnet transactions throughout, YouTube upload pending by the owner, so no link yet. The recording used a Chromium virtual authenticator for passkeys, disclosed in the video description; the real-phone passkey path is proven separately below. No link is invented here.
+
+**Key proof, up top:** ML-DSA withdrawal [57790266c6c4…](https://stellar.expert/explorer/testnet/tx/57790266c6c4ed3f73e41ebb26e4544485dc88850b0124f49d695e61841d8908) · guardian cancel [a5c4ad6d64cf…](https://stellar.expert/explorer/testnet/tx/a5c4ad6d64cf71ed5e0f6a5ac8c6b475e2803f6e5df7793d628b35ca5bbbb3ec) · cancel with vault key alone (`cancel_pq`) [3da53590cac4…](https://stellar.expert/explorer/testnet/tx/3da53590cac42381a10e57455b15d5fe4911ec28fe3786883ecf3d957ec2e707) · ML-DSA spike verify [957b875ca0fd…](https://stellar.expert/explorer/testnet/tx/957b875ca0fd4ee3c7a7e5ebf0f57bf26956811e86f9e78bed9abe3d80b1a479). Every number in this README is re-checked by `node scripts/verify.mjs`, no keys needed: **43 passed, 0 failed** on 2026-12-18.
 
 <p>
   <img src="docs/screenshots/app-home.png" width="260" alt="Vaultline home, wallet creation is the front door" />
@@ -14,7 +26,122 @@ A duress PIN opens a decoy wallet while the real vault locks down. Built for **S
   <img src="docs/screenshots/app-hold-cancelled.png" width="260" alt="Held transfer cancelled, money stayed in the vault" />
 </p>
 
-> **Status (2026-12-17):** Live testnet demo at the link above. ML-DSA spike and vault contract verified on testnet, a real phone passkey wallet and vault deployed on the production domain, and the web app screenshot-verified. Demo holds last 2 minutes so judges can watch one release or be cancelled; production holds are 24 hours. Every claim below is limited to what has actually run on testnet; contract IDs and transaction hashes are in `deployments/testnet.json` and `deployments/passkey-hello.json`.
+> **Status (2026-12-18):** Live testnet demo at the link above. ML-DSA spike and vault contract verified on testnet, a real phone passkey wallet and vault deployed on the production domain, 100 independent wallets run through 17 scenarios with 100/100 passing, and the web app screenshot- and end-to-end-verified. Demo holds last 2 minutes so judges can watch one release or be cancelled; production holds are 24 hours. Every claim below is limited to what has actually run on testnet; contract IDs and transaction hashes are in `deployments/testnet.json`, `deployments/passkey-hello.json` and `deployments/stress-100.json`.
+
+### What only Vaultline does
+
+- **The limit lives in the contract, not the app.** A stolen phone, a modified app, or a direct contract call all hit the same wall: the vault itself refuses to spend past the daily limit, raise the limit, remove guardians, or shorten the hold. `hold_secs` cannot be shortened at all after `init`, by anyone.
+- **Big money needs a post-quantum signature, verified on chain.** Over-limit authorization is ML-DSA-65 (FIPS 204) checked inside Soroban with the Protocol 30 / CAP-87 host function, bound to network, vault, action, sequential nonce, recipient, amount and hold. Not Ed25519, not an off-chain server saying yes.
+- **A forced payment buys time instead of settling.** Over the limit, money waits out a hold. A guardian can cancel it and can do nothing else, ever: guardians cannot move funds. Cancelling a robbery hold cost 9,122 stroops of recorded fee in the demo run, effectively free.
+- **Coercion gets a decoy and a silent lockdown.** The duress PIN opens a small decoy wallet with no vault, while a lockdown authorization pre-signed in Settings, while the owner was safe, fires with no fingerprint prompt to dismiss in front of a robber.
+- **Lost phone is not lost money.** With the vault ID and the off-phone vault key, `/app/rescue` cancels pending holds and withdraws everything from any device, no phone and no guardian needed.
+- **Every number below is re-checked on chain** by one script, with no keys: `node scripts/verify.mjs`.
+
+### What the evidence shows
+
+Each finding links to its data and to the check that re-reads it.
+
+1. **ML-DSA-65 verification works inside Soroban today.** A signature from `@noble/post-quantum` verified on testnet through CAP-87, fee 19,394 stroops recorded, 5,696-byte transaction, 3,108,348 CPU instructions, and tampered signatures and wrong contexts were rejected. [Spike verify tx](https://stellar.expert/explorer/testnet/tx/957b875ca0fd4ee3c7a7e5ebf0f57bf26956811e86f9e78bed9abe3d80b1a479), spike contract `CCP2VIIPFTETJ2SA25YS6BNZD62JQCQ4U37HWK23P5OKYOGRCTXF5MLK`, records in `deployments/testnet.json`. The spike was a clean go, so no ML-DSA-44 or Ed25519 fallback was needed. See Build findings.
+2. **The full robbery story settles on chain.** Deposit 1,000 XLM, spend 15 instantly, a forced 400 XLM send enters a hold, a guardian cancels it, and a legitimate 400 XLM leaves instantly with the vault key. [Guardian cancel](https://stellar.expert/explorer/testnet/tx/a5c4ad6d64cf71ed5e0f6a5ac8c6b475e2803f6e5df7793d628b35ca5bbbb3ec) and [PQ withdraw](https://stellar.expert/explorer/testnet/tx/57790266c6c4ed3f73e41ebb26e4544485dc88850b0124f49d695e61841d8908), full sequence in Testnet proof below.
+3. **100 independent wallets, 17 scenarios, 100/100 passed.** Each wallet deployed its own vault with its own ML-DSA key, varied limits, hold times and guardian sets. 458 submitted transactions, 81 expected rejections checked by simulation, 22.45 XLM total fees. The limit boundary held at stroop precision, and PQ wrong-key, replay and wrong-recipient signatures were all rejected. [100-wallet scenario testing](#100-wallet-scenario-testing-feedback-2026-12-17), raw data in `deployments/stress-100.json`.
+4. **Passkeys own real vaults.** The pipeline, create smart account, deploy vault, init, deposit, spend, hold, cancel, all authorized by the passkey C-address, is proven on testnet, and the owner's real phone passkey wallet and vault were deployed on the production domain. Records in `deployments/passkey-hello.json`, decision in `docs/passkey-decision.md`. The demo video's passkeys were a Chromium virtual authenticator, stated plainly; a labelled demo G-account mode exists for desktop judges and is never presented as Face ID.
+5. **The duress lockdown failure was caught, fixed and proven.** The first demo recording showed the decoy opening while the lockdown transaction never fired, because signing at duress time needed a fingerprint prompt nobody approved. Lockdown is now pre-armed in Settings and fires silently, proven end to end on chain. See Limitations and Build findings.
+6. **The fee sponsor cannot be drained into sending funds.** A pre-submission review found the sponsor endpoint would sign arbitrary host functions. It now sponsors only Vaultline vault calls on allowed wasm hashes, allowed deploys and non-sponsor transfers, rejects source-account authorizations, caps the resource fee, and returns 403 otherwise. A live probe is rejected with "The sponsor cannot send funds". Policy in `web/lib/server.ts`, probe in `scripts/probe-sponsor.mjs`.
+7. **Tests and CI cover both halves.** Contract tests 16/16, JS/Rust PQ message vectors 8/8 byte-identical, and CI runs contracts (pinned stellar-cli 30.0.1 wasm build) plus web typecheck and build on every push. Badge above.
+
+### Every Stellar feature it uses
+
+| Stellar feature | What Vaultline does with it | Where |
+|---|---|---|
+| **Soroban contract as the vault** | The vault contract holds the funds and enforces daily limit, holds, guardian cancel, lockdown and PQ authorization. The app cannot override it | `contracts/vault/src/lib.rs` |
+| **Protocol 30 / CAP-87 `ml_dsa_65_verify`** | Verifies the 3,309-byte ML-DSA-65 signature against the stored 1,952-byte public key, inside the contract, context `VAULTLINE-v1` | `contracts/vault/src/lib.rs`, spike in `contracts/spike-mldsa/` |
+| **Passkey smart account (secp256r1)** | smart-account-kit 0.11.1 over the OpenZeppelin smart account; the C-address is the vault owner and authorizes everyday actions with `require_auth()` | `web/lib/passkey.ts`, `docs/passkey-decision.md` |
+| **Native XLM SAC** | Vault balance is native XLM held through the Stellar Asset Contract `CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC` | `contracts/vault/src/lib.rs`, `web/lib/config.ts` |
+| **Contract TTL extension** | Every vault action bumps instance and hold-entry TTL by about 31 days, so the vault cannot be archived during judging | `bump_instance` in `contracts/vault/src/lib.rs` |
+| **Contract events** | Deposit, spend, hold created/cancelled/executed, PQ withdraw, lockdown and settings changes emit events; the app activity feed reads them. `init` emits none, documented | events in `contracts/vault/src/lib.rs`, `getEvents` in `web/lib/vault.ts` |
+| **Soroban RPC simulation** | Reads (`config`, `balance`, `spent_today`, holds), expected-rejection checks, and the no-keys verify script all simulate unsigned | `web/lib/vault.ts`, `scripts/verify.mjs` |
+| **Horizon** | Proof transactions and wallet birth-record recovery are read back through Horizon history | `scripts/verify.mjs`, `/api/wallet-birth` |
+| **Sponsor-paid fees** | A server sponsor account pays fees under a strict policy, so users need no XLM for gas and the sponsor can never move vault funds | `web/lib/server.ts`, `/api/submit` |
+| **Friendbot** | Testnet funding for demo and sponsor accounts, testnet only | `web/app/api/friendbot/route.ts` |
+| **Auth entries** | Owner and guardian authorization travels in Soroban auth entries; the pre-armed duress lockdown is a pre-signed auth entry bound to one call | `web/lib/vault.ts` (`armLockdown`, `fireLockdown`) |
+
+### Measured
+
+Real numbers only, from `deployments/testnet.json`,
+`deployments/stress-100.json` and the test suites. Fees are the
+recorded transaction fee fields; Horizon `fee_charged` can be lower.
+
+| What | Measured |
+|---|---|
+| ML-DSA spike verify on testnet | **19,394 stroops** fee, **5,696 B** transaction, **3,108,348** CPU instructions; tampered signature and wrong context rejected |
+| PQ withdraw 400 XLM, ML-DSA verified in contract | **22,355 stroops** fee, **3,944 B**, **3,840,465** CPU instructions |
+| Guardian cancel of a robbery hold | **9,122 stroops** recorded fee in the demo run; **0.0009 XLM** average across the 100-wallet run |
+| Cancel with vault key alone (`cancel_pq`) | **19,381 stroops** fee, **3,764 B**, **3,771,749** CPU instructions |
+| Vault `init`, storing the 1,952-byte ML-DSA public key | **262,953,959 stroops** recorded fee in the current demo, including about 31 days of TTL rent; **0.148 XLM** average init fee in the 100-wallet run on the previous wasm, 66% of all fees there |
+| 100-wallet scenario run | **100/100 passed**, 17 scenarios, **458** submitted transactions, **81** expected-failure simulations, **22.45 XLM** total fees, about 7 minutes at concurrency 8 |
+| Average step fees, 100-wallet run | deploy **0.007 XLM**, deposit **0.058 XLM**, hold request **0.019 XLM**, spend **0.007 XLM**, ML-DSA operations about **0.0022 XLM** despite the 3,309-byte signature |
+| Contract tests | **16/16** passing (`cargo test`) |
+| PQ message vectors, JS and Rust byte-identical | **8/8** passing (`node --test scripts/pq-vectors.test.mjs`) |
+| On-chain checks by `scripts/verify.mjs`, no keys | **43 passed, 0 failed** (2026-12-18) |
+| CI | contracts and web jobs green on every push, badge above |
+| Demo video | **2:31**, 1920×1080, narrated, real testnet transactions, virtual-authenticator passkeys disclosed, YouTube upload pending |
+
+Setup dominates cost and PQ operations are cheap: onboarding is the
+expensive step, a guardian cancelling a robbery hold is effectively
+free. Full fee breakdown in the 100-wallet section.
+
+### Check it yourself in 90 seconds
+
+1. Open **[vaultline.verdiktlabs.site](https://vaultline.verdiktlabs.site)** and tap **View the demo vault**: real chain data, read-only, labelled not your money. Or create your own passkey wallet and deploy your own vault; fees are sponsored, testnet only.
+2. Open the proof transactions: [ML-DSA withdraw](https://stellar.expert/explorer/testnet/tx/57790266c6c4ed3f73e41ebb26e4544485dc88850b0124f49d695e61841d8908), [guardian cancel](https://stellar.expert/explorer/testnet/tx/a5c4ad6d64cf71ed5e0f6a5ac8c6b475e2803f6e5df7793d628b35ca5bbbb3ec), [cancel with vault key alone](https://stellar.expert/explorer/testnet/tx/3da53590cac42381a10e57455b15d5fe4911ec28fe3786883ecf3d957ec2e707). Demo vault contract: `CCZK7IJXP4ELSJFUQNFUKWLYQWJXEPCHCKYQXNEMWD7XA4Y2VOI2WVSN`.
+3. Run the evidence check, no keys and nothing submitted:
+
+```bash
+npm install
+node scripts/verify.mjs
+```
+
+It re-reads the deployment records, simulates `config()` / `balance()` / `spent_today()` on the demo vault, checks every proof transaction succeeded on Horizon, re-adds the 100-wallet results, and prints pass/fail counts.
+
+### For the judges
+
+Stellar Hacks: Full Orbit judging, mapped to where each score is earned.
+
+| Judged on | Where to see it |
+|---|---|
+| **Working product, 30** | Live app at [vaultline.verdiktlabs.site](https://vaultline.verdiktlabs.site): create a passkey wallet, deploy a vault, spend under the limit, force an over-limit hold, cancel it as guardian, release with the vault key, open the decoy with the duress PIN, rescue from a fresh device. Demo vault and proof transactions above; `node scripts/verify.mjs` re-checks them with no keys; 100/100 wallets across 17 scenarios in `deployments/stress-100.json` |
+| **Innovation, 25** | ML-DSA-65 authorization verified inside Soroban via CAP-87, so big money is post-quantum today, not after a network upgrade. A contract-enforced daily limit plus cancellable holds turns robbery into a waiting game a guardian can stop. Pre-armed silent lockdown and a decoy wallet answer coercion without a fingerprint prompt. What only Vaultline does, above |
+| **Market fit, 25** | Wallets today are one stolen phone or one forced unlock away from empty, and seed phrases are the thing users lose or get forced to reveal. Vaultline keeps everyday spending as easy as Face ID, moves the dangerous capability off the phone, and gives family or team guardians a cancel-only role that cannot steal. Threat scenarios in [`docs/threat-model.md`](docs/threat-model.md) |
+| **Code quality, 20** | Contract tests 16/16, PQ message vectors pinned byte-identical in Rust and JS (8/8), CI green for contracts and web, security fixes each in their own commit, honest limitations, build findings, and a no-keys verify script. Repository map below |
+
+### Threat scenarios, in one table
+
+Full version with limits: [`docs/threat-model.md`](docs/threat-model.md).
+
+| Scenario | Defence | Proof | Limit |
+|---|---|---|---|
+| Robbery, forced big send | Contract daily limit, over-limit becomes a cancellable hold | [guardian cancel](https://stellar.expert/explorer/testnet/tx/a5c4ad6d64cf71ed5e0f6a5ac8c6b475e2803f6e5df7793d628b35ca5bbbb3ec), 100-wallet boundary scenario | Daily limit can still be taken; an uncancelled hold executes |
+| Coercion, forced unlock | Duress PIN decoy, pre-armed silent lockdown, Rescue does not leak the real vault | [lockdown](https://stellar.expert/explorer/testnet/tx/60c050b172bc7612b1354a265e4e00e54541c53b7550b8e3b30f7c48e54da6a0), duress e2e scripts | A determined attacker could suspect a decoy; PIN gate is per-tab |
+| Lost phone, owner safe | Rescue with vault ID plus vault key, `cancel_pq` and `withdraw_pq` | [cancel_pq](https://stellar.expert/explorer/testnet/tx/3da53590cac42381a10e57455b15d5fe4911ec28fe3786883ecf3d957ec2e707), [PQ withdraw](https://stellar.expert/explorer/testnet/tx/57790266c6c4ed3f73e41ebb26e4544485dc88850b0124f49d695e61841d8908) | Lose phone and vault key together and over-limit funds are stuck |
+| Quantum computer, later | ML-DSA-65 verified in contract, nonce-bound, replay-proof | [spike verify](https://stellar.expert/explorer/testnet/tx/957b875ca0fd4ee3c7a7e5ebf0f57bf26956811e86f9e78bed9abe3d80b1a479), PQ rejection scenarios | Fee envelope is still Ed25519; passkey daily path is secp256r1 |
+| Guardian abuse | Guardians can only cancel, never move funds; watch link confers no power | non-guardian cancel and guardian replay rejected in the 100-wallet run | A guardian can grief by cancelling legitimate holds |
+| Sponsor drain | Sponsor policy: allowed vault calls only, no source-account auth, fee cap, 403 otherwise | `web/lib/server.ts`, `scripts/probe-sponsor.mjs`, live probe rejected | Sponsor is a hot fee key; leaking it wastes fees, cannot move vault funds |
+
+### Repository map
+
+| Path | What is there |
+|---|---|
+| `contracts/vault/` | The vault contract and its 16 tests |
+| `contracts/spike-mldsa/` | Day-1 CAP-87 spike, kept as evidence |
+| `web/` | Next.js PWA: landing, onboard, send, holds, guardian, decoy, rescue, settings, sponsor API routes |
+| `scripts/verify.mjs` | No-keys evidence check, 43 checks |
+| `scripts/stress-100.mjs` | 100-wallet scenario harness |
+| `scripts/demo.mjs`, `scripts/spike.mjs` | Testnet demo and spike runners |
+| `deployments/` | `testnet.json`, `passkey-hello.json`, `stress-100.json`, every contract ID and hash |
+| `test-vectors/pq_msg.json` | PQ signed-message format pinned for Rust and JS |
+| `docs/threat-model.md` | Scenarios, defences, proofs, limits |
+| `docs/passkey-decision.md` | Why smart-account-kit, and what was proven how |
+
 
 ## The three problems
 
@@ -277,7 +404,7 @@ on testnet with a software P-256 authenticator
 exists for desktop judges without a passkey; it is never presented as
 Face ID. Decision record: `docs/passkey-decision.md`.
 
-Checks: `node web/scripts/check-chain.mjs` (live reads + PQ message
+Checks: `node scripts/verify.mjs` (no-keys evidence check, 43 checks), `node web/scripts/check-chain.mjs` (live reads + PQ message
 vectors byte-identical), `node web/scripts/e2e-demo.mjs` (full demo
 flow through the UI against testnet), `node web/scripts/screenshots.mjs`.
 
@@ -427,3 +554,7 @@ Soroban (soroban-sdk 30), Protocol 30 ML-DSA (CAP-87), passkeys
 `@noble/post-quantum`, `@stellar/stellar-sdk` 17, Next.js 16.
 
 
+
+## License
+
+MIT. See [LICENSE](LICENSE).
