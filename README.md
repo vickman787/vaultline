@@ -16,9 +16,9 @@ Passkey for small daily spending, a post-quantum ML-DSA-65 vault key kept off th
 
 **Live now on Stellar testnet.** Create a passkey wallet, deploy your own vault, and watch a forced payment get stopped: **[vaultline.verdiktlabs.site](https://vaultline.verdiktlabs.site)** · demo vault `CCZK7IJXP4ELSJFUQNFUKWLYQWJXEPCHCKYQXNEMWD7XA4Y2VOI2WVSN` · [guardian watch view](https://vaultline.verdiktlabs.site/app/guardian) · [rescue a vault with the key alone](https://vaultline.verdiktlabs.site/app/rescue)
 
-**Demo video:** recorded, 2:31, narrated, real testnet transactions throughout, YouTube upload pending by the owner, so no link yet. The recording used a Chromium virtual authenticator for passkeys, disclosed in the video description; the real-phone passkey path is proven separately below. No link is invented here.
+**[Demo video: Vaultline: Stellar Wallet Demo](https://youtu.be/OBKGszrm-IY)** — 2:31, narrated (synthetic voice), real testnet transactions throughout. The recording used a Chromium virtual authenticator for passkeys rather than a phone fingerprint prompt, disclosed in the video description; the real-phone passkey path is proven separately below.
 
-**Key proof, up top:** ML-DSA withdrawal [57790266c6c4…](https://stellar.expert/explorer/testnet/tx/57790266c6c4ed3f73e41ebb26e4544485dc88850b0124f49d695e61841d8908) · guardian cancel [a5c4ad6d64cf…](https://stellar.expert/explorer/testnet/tx/a5c4ad6d64cf71ed5e0f6a5ac8c6b475e2803f6e5df7793d628b35ca5bbbb3ec) · cancel with vault key alone (`cancel_pq`) [3da53590cac4…](https://stellar.expert/explorer/testnet/tx/3da53590cac42381a10e57455b15d5fe4911ec28fe3786883ecf3d957ec2e707) · ML-DSA spike verify [957b875ca0fd…](https://stellar.expert/explorer/testnet/tx/957b875ca0fd4ee3c7a7e5ebf0f57bf26956811e86f9e78bed9abe3d80b1a479). Every number in this README is re-checked by `node scripts/verify.mjs`, no keys needed: **43 passed, 0 failed** on 2026-12-18.
+**Key proof, up top:** ML-DSA withdrawal [57790266c6c4…](https://stellar.expert/explorer/testnet/tx/57790266c6c4ed3f73e41ebb26e4544485dc88850b0124f49d695e61841d8908) · guardian cancel [a5c4ad6d64cf…](https://stellar.expert/explorer/testnet/tx/a5c4ad6d64cf71ed5e0f6a5ac8c6b475e2803f6e5df7793d628b35ca5bbbb3ec) · cancel with vault key alone (`cancel_pq`) [3da53590cac4…](https://stellar.expert/explorer/testnet/tx/3da53590cac42381a10e57455b15d5fe4911ec28fe3786883ecf3d957ec2e707) · ML-DSA spike verify [957b875ca0fd…](https://stellar.expert/explorer/testnet/tx/957b875ca0fd4ee3c7a7e5ebf0f57bf26956811e86f9e78bed9abe3d80b1a479). From the demo video: guardian cancel [948ea1153c8a…](https://stellar.expert/explorer/testnet/tx/948ea1153c8a01db48cfdad39cc11380a2dc6841bbe0450301e4e9558c23b859) · post-quantum send [39d40acc0581…](https://stellar.expert/explorer/testnet/tx/39d40acc05817be4b236a3750ae1d30371bdc705c33f41259e20dbd5c8e9d507) · duress silent lockdown [76051ac5b08f…](https://stellar.expert/explorer/testnet/tx/76051ac5b08fbce0c5f1d60c8e650def019fbc1da83195890617dbf1ffaaf7a2). Every number in this README is re-checked by `node scripts/verify.mjs`, no keys needed: **43 passed, 0 failed** on 2026-12-18.
 
 <p>
   <img src="docs/screenshots/app-home.png" width="260" alt="Vaultline home, wallet creation is the front door" />
@@ -84,7 +84,7 @@ recorded transaction fee fields; Horizon `fee_charged` can be lower.
 | PQ message vectors, JS and Rust byte-identical | **8/8** passing (`node --test scripts/pq-vectors.test.mjs`) |
 | On-chain checks by `scripts/verify.mjs`, no keys | **43 passed, 0 failed** (2026-12-18) |
 | CI | contracts and web jobs green on every push, badge above |
-| Demo video | **2:31**, 1920×1080, narrated, real testnet transactions, virtual-authenticator passkeys disclosed, YouTube upload pending |
+| Demo video | **2:31**, 1920×1080, narrated, real testnet transactions, virtual-authenticator passkeys disclosed, [watch on YouTube](https://youtu.be/OBKGszrm-IY) |
 
 Setup dominates cost and PQ operations are cheap: onboarding is the
 expensive step, a guardian cancelling a robbery hold is effectively
