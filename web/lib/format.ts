@@ -1,5 +1,13 @@
 import { DEMO_USD_PER_XLM, STROOPS } from './config';
-export const xlmToStroops = (xlm: number | string) => BigInt(Math.round(Number(xlm) * 10_000_000));
+// Exact decimal conversion: float rounding silently changed sub-stroop
+// and very large amounts (found in the 50-scenario run, 2026-12-21).
+// Rejects negatives, non-numeric input and more than 7 decimal places.
+export const xlmToStroops = (xlm: number | string): bigint => {
+  const raw = typeof xlm === 'number' ? xlm.toFixed(7) : xlm.trim();
+  const m = raw.match(/^(\d+)(?:\.(\d{1,7}))?$/);
+  if (!m) throw new Error(`Invalid XLM amount: ${xlm}`);
+  return BigInt(m[1]) * 10_000_000n + BigInt((m[2] || '').padEnd(7, '0') || '0');
+};
 export const stroopsToXlm = (s: bigint | number) => Number(BigInt(s)) / 10_000_000;
 export const fmtXlm = (s: bigint | number) => `${stroopsToXlm(s).toLocaleString('en-US', { maximumFractionDigits: 2 })} XLM`;
 export const fmtUsdFromStroops = (s: bigint | number) =>

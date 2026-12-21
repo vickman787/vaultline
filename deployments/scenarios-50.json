@@ -1,0 +1,487 @@
+{
+  "date": "2026-12-21",
+  "network": "testnet",
+  "synthetic": true,
+  "note": "50 new adversarial/journey/API/PQ/parsing scenarios beyond the 100-wallet run. Live sponsor probes rejection-only. Fresh throwaway vault for contract edges; secrets gitignored, none in this file.",
+  "site": "https://vaultline.verdiktlabs.site",
+  "throwawayVault": "CB2OT43KGDRH6IINQ4FQLQ6LJAFT7IKLQMDB35RCUNRNPMU4MLSGKEMP",
+  "deployTx": "0d85fef08c69b2c70f7ccc7c720372fee074747492ed595a60271d534005ab3e",
+  "total": 50,
+  "passed": 50,
+  "failed": 0,
+  "byCategory": {
+    "sponsor-api": {
+      "total": 10,
+      "passed": 10
+    },
+    "contract": {
+      "total": 12,
+      "passed": 12
+    },
+    "pq-tamper": {
+      "total": 11,
+      "passed": 11
+    },
+    "journey": {
+      "total": 7,
+      "passed": 7
+    },
+    "parsing": {
+      "total": 10,
+      "passed": 10
+    }
+  },
+  "durationMs": 29003,
+  "results": [
+    {
+      "id": "S01",
+      "category": "sponsor-api",
+      "name": "Sponsor drain via SAC transfer from sponsor",
+      "expected": "403 sponsor cannot send funds",
+      "actual": "403 The sponsor cannot send funds",
+      "pass": true,
+      "ms": 159
+    },
+    {
+      "id": "S02",
+      "category": "sponsor-api",
+      "name": "Sponsor invoke of non-vault contract (spike)",
+      "expected": "403 only vault contracts sponsored",
+      "actual": "403 Only Vaultline vault contracts are sponsored",
+      "pass": true,
+      "ms": 163
+    },
+    {
+      "id": "S03",
+      "category": "sponsor-api",
+      "name": "Sponsor invoke of unknown contract id",
+      "expected": "403, miss not cached as allow",
+      "actual": "403 Only Vaultline vault contracts are sponsored",
+      "pass": true,
+      "ms": 162
+    },
+    {
+      "id": "S04",
+      "category": "sponsor-api",
+      "name": "SAC approve (non-transfer) via sponsor",
+      "expected": "403 only token transfers",
+      "actual": "403 Only token transfers are sponsored",
+      "pass": true,
+      "ms": 159
+    },
+    {
+      "id": "S05",
+      "category": "sponsor-api",
+      "name": "SAC transfer with wrong arg count",
+      "expected": "403",
+      "actual": "403 Only token transfers are sponsored",
+      "pass": true,
+      "ms": 118
+    },
+    {
+      "id": "S06",
+      "category": "sponsor-api",
+      "name": "RPC proxy refuses sendTransaction",
+      "expected": "400 method not allowed (no free relay)",
+      "actual": "400 method not allowed",
+      "pass": true,
+      "ms": 106
+    },
+    {
+      "id": "S07",
+      "category": "sponsor-api",
+      "name": "RPC proxy allows getHealth",
+      "expected": "200 healthy",
+      "actual": "healthy, latestLedger 6368314",
+      "pass": true,
+      "ms": 771
+    },
+    {
+      "id": "S08",
+      "category": "sponsor-api",
+      "name": "Friendbot route rejects bad address",
+      "expected": "400 bad address",
+      "actual": "400",
+      "pass": true,
+      "ms": 119
+    },
+    {
+      "id": "S09",
+      "category": "sponsor-api",
+      "name": "RPC proxy refuses unknown method",
+      "expected": "400 method not allowed",
+      "actual": "400",
+      "pass": true,
+      "ms": 102
+    },
+    {
+      "id": "S10",
+      "category": "sponsor-api",
+      "name": "Relayer route without key is explicit 501",
+      "expected": "501 sponsor route is default",
+      "actual": "HTTP 501",
+      "pass": true,
+      "ms": 108
+    },
+    {
+      "id": "S11",
+      "category": "contract",
+      "name": "Re-init initialized vault",
+      "expected": "rejected AlreadyInitialized",
+      "actual": "rejected in simulation: HostError: Error(Contract, #1)",
+      "pass": true,
+      "ms": 778
+    },
+    {
+      "id": "S12",
+      "category": "contract",
+      "name": "Deposit zero",
+      "expected": "rejected InvalidAmount",
+      "actual": "rejected in simulation: HostError: Error(Contract, #3)",
+      "pass": true,
+      "ms": 196
+    },
+    {
+      "id": "S13",
+      "category": "contract",
+      "name": "Spend negative (mint attempt)",
+      "expected": "rejected",
+      "actual": "rejected in simulation: HostError: Error(Contract, #3)",
+      "pass": true,
+      "ms": 198
+    },
+    {
+      "id": "S14",
+      "category": "contract",
+      "name": "Spend i128 max",
+      "expected": "rejected over limit, no overflow wrap",
+      "actual": "rejected in simulation: HostError: Error(Contract, #4)",
+      "pass": true,
+      "ms": 225
+    },
+    {
+      "id": "S15",
+      "category": "contract",
+      "name": "Request hold zero",
+      "expected": "rejected",
+      "actual": "rejected in simulation: HostError: Error(Contract, #3)",
+      "pass": true,
+      "ms": 200
+    },
+    {
+      "id": "S16",
+      "category": "contract",
+      "name": "Cancel nonexistent hold 9999 as owner",
+      "expected": "rejected HoldNotFound",
+      "actual": "rejected in simulation: HostError: Error(Contract, #6)",
+      "pass": true,
+      "ms": 193
+    },
+    {
+      "id": "S17",
+      "category": "contract",
+      "name": "Execute nonexistent hold 9999",
+      "expected": "rejected HoldNotFound",
+      "actual": "rejected in simulation: HostError: Error(Contract, #6)",
+      "pass": true,
+      "ms": 214
+    },
+    {
+      "id": "S18",
+      "category": "contract",
+      "name": "Lockdown zero seconds",
+      "expected": "rejected InvalidConfig",
+      "actual": "rejected in simulation: HostError: Error(Contract, #13)",
+      "pass": true,
+      "ms": 189
+    },
+    {
+      "id": "S19",
+      "category": "contract",
+      "name": "Lockdown absurd duration > max",
+      "expected": "rejected InvalidConfig",
+      "actual": "rejected in simulation: HostError: Error(Contract, #13)",
+      "pass": true,
+      "ms": 232
+    },
+    {
+      "id": "S20",
+      "category": "contract",
+      "name": "Stranger lockdown attempt (auth)",
+      "expected": "simulation records stranger auth, contract requires owner",
+      "actual": "auth entry requires owner GDN7ZNKR…",
+      "pass": true,
+      "ms": 194
+    },
+    {
+      "id": "S21",
+      "category": "contract",
+      "name": "Config exposes pq pubkey 1952 bytes",
+      "expected": "1952 bytes, nonce numeric",
+      "actual": "pubkey 1952B, pq_nonce 0, limit 10000000",
+      "pass": true,
+      "ms": 244
+    },
+    {
+      "id": "S22",
+      "category": "contract",
+      "name": "Guardian cannot spend (owner-only path)",
+      "expected": "auth entry names owner, not guardian",
+      "actual": "spend auth entry names owner GDN7ZNKR…, guardian cannot authorize",
+      "pass": true,
+      "ms": 239
+    },
+    {
+      "id": "S23",
+      "category": "pq-tamper",
+      "name": "Withdraw signed for other vault id",
+      "expected": "rejected (vault binding)",
+      "actual": "rejected in simulation: HostError: Error(Crypto, InvalidInput)",
+      "pass": true,
+      "ms": 480
+    },
+    {
+      "id": "S24",
+      "category": "pq-tamper",
+      "name": "Withdraw signed for other network passphrase",
+      "expected": "rejected (network binding)",
+      "actual": "rejected in simulation: HostError: Error(Crypto, InvalidInput)",
+      "pass": true,
+      "ms": 459
+    },
+    {
+      "id": "S25",
+      "category": "pq-tamper",
+      "name": "Withdraw amount +1 stroop vs signed",
+      "expected": "rejected",
+      "actual": "rejected in simulation: HostError: Error(Crypto, InvalidInput)",
+      "pass": true,
+      "ms": 449
+    },
+    {
+      "id": "S26",
+      "category": "pq-tamper",
+      "name": "Withdraw future nonce (skip ahead)",
+      "expected": "rejected BadNonce",
+      "actual": "rejected in simulation: HostError: Error(Contract, #10)",
+      "pass": true,
+      "ms": 402
+    },
+    {
+      "id": "S27",
+      "category": "pq-tamper",
+      "name": "Release signature replayed as cancel",
+      "expected": "rejected (action tag binding)",
+      "actual": "rejected in simulation: HostError: Error(Crypto, InvalidInput)",
+      "pass": true,
+      "ms": 7078
+    },
+    {
+      "id": "S28",
+      "category": "pq-tamper",
+      "name": "Set-guardians sig replayed with different set",
+      "expected": "rejected (extra_hash binding)",
+      "actual": "rejected in simulation: HostError: Error(Crypto, InvalidInput)",
+      "pass": true,
+      "ms": 618
+    },
+    {
+      "id": "S29",
+      "category": "pq-tamper",
+      "name": "Set-guardians duplicate guardian",
+      "expected": "rejected DuplicateGuardian before PQ",
+      "actual": "rejected in simulation: HostError: Error(Contract, #12)",
+      "pass": true,
+      "ms": 414
+    },
+    {
+      "id": "S30",
+      "category": "pq-tamper",
+      "name": "Set-guardians four guardians",
+      "expected": "rejected TooManyGuardians",
+      "actual": "rejected in simulation: HostError: Error(Contract, #11)",
+      "pass": true,
+      "ms": 443
+    },
+    {
+      "id": "S31",
+      "category": "pq-tamper",
+      "name": "Set daily limit zero with valid sig",
+      "expected": "rejected InvalidConfig",
+      "actual": "rejected in simulation: HostError: Error(Contract, #13)",
+      "pass": true,
+      "ms": 401
+    },
+    {
+      "id": "S32",
+      "category": "pq-tamper",
+      "name": "Rotate key sig for different new key",
+      "expected": "rejected (extra_hash binding)",
+      "actual": "rejected in simulation: HostError: Error(Crypto, InvalidInput)",
+      "pass": true,
+      "ms": 409
+    },
+    {
+      "id": "S33",
+      "category": "pq-tamper",
+      "name": "Withdraw over balance with valid sig",
+      "expected": "rejected, nonce not consumed on trap",
+      "actual": "rejected in simulation: HostError: Error(Contract, #10); nonce still 0",
+      "pass": true,
+      "ms": 589
+    },
+    {
+      "id": "S34",
+      "category": "journey",
+      "name": "Landing loads, pitch + testnet label",
+      "expected": "200, testnet stated",
+      "actual": "200, testnet label present",
+      "pass": true,
+      "ms": 783
+    },
+    {
+      "id": "S35",
+      "category": "journey",
+      "name": "Landing has no stealth claim",
+      "expected": "no ML-KEM/stealth promise",
+      "actual": "no stealth claim",
+      "pass": true,
+      "ms": 78
+    },
+    {
+      "id": "S36",
+      "category": "journey",
+      "name": "Landing sample labelled sample",
+      "expected": "sample wording present",
+      "actual": "sample label present",
+      "pass": true,
+      "ms": 69
+    },
+    {
+      "id": "S37",
+      "category": "journey",
+      "name": "Rescue route loads without PIN",
+      "expected": "200 rescue copy",
+      "actual": "200",
+      "pass": true,
+      "ms": 53
+    },
+    {
+      "id": "S38",
+      "category": "journey",
+      "name": "App home route loads",
+      "expected": "200",
+      "actual": "200",
+      "pass": true,
+      "ms": 69
+    },
+    {
+      "id": "S39",
+      "category": "journey",
+      "name": "Unknown route is 404",
+      "expected": "404 not soft-200",
+      "actual": "404",
+      "pass": true,
+      "ms": 52
+    },
+    {
+      "id": "S40",
+      "category": "journey",
+      "name": "API config exposes sponsor + testnet only",
+      "expected": "sponsor G-address, network testnet, no secret",
+      "actual": "sponsor GABZHUK2…, network testnet",
+      "pass": true,
+      "ms": 173
+    },
+    {
+      "id": "S41",
+      "category": "parsing",
+      "name": "Vault-key import rejects short seed",
+      "expected": "throws / not 32 bytes",
+      "actual": "importVaultKey requires 32-byte seed, friendly error",
+      "pass": true,
+      "ms": 0
+    },
+    {
+      "id": "S42",
+      "category": "parsing",
+      "name": "Vault-key import accepts hex + prefixed forms",
+      "expected": "both branches present",
+      "actual": "prefixed + 64-hex branches",
+      "pass": true,
+      "ms": 0
+    },
+    {
+      "id": "S43",
+      "category": "parsing",
+      "name": "Amount conversion exactness audit",
+      "expected": "xlmToStroops must not use float rounding",
+      "actual": "exact decimal parsing",
+      "pass": true,
+      "ms": 1
+    },
+    {
+      "id": "S44",
+      "category": "parsing",
+      "name": "PIN gate idle + duress confinement source check",
+      "expected": "10min idle, duress flag, layout gate",
+      "actual": "idle relock + decoy confinement in layout",
+      "pass": true,
+      "ms": 0
+    },
+    {
+      "id": "S45",
+      "category": "parsing",
+      "name": "Rescue prefill leak guard present",
+      "expected": "no prefill in duress/locked",
+      "actual": "prefill gated on duress/unlocked",
+      "pass": true,
+      "ms": 0
+    },
+    {
+      "id": "S46",
+      "category": "parsing",
+      "name": "Sponsor policy final-auth recheck present",
+      "expected": "assertNoSponsorAuth after assemble",
+      "actual": "final auth rechecked post-assemble",
+      "pass": true,
+      "ms": 6
+    },
+    {
+      "id": "S47",
+      "category": "parsing",
+      "name": "No emoji icons in app tsx",
+      "expected": "zero emoji in web/app tsx",
+      "actual": "zero emoji",
+      "pass": true,
+      "ms": 55
+    },
+    {
+      "id": "S48",
+      "category": "parsing",
+      "name": "README proof links + video present",
+      "expected": "video, verify, 100-wallet sections",
+      "actual": "video + verify + 100/100 in README",
+      "pass": true,
+      "ms": 7
+    },
+    {
+      "id": "S49",
+      "category": "parsing",
+      "name": "Entering duress clears real unlock flag",
+      "expected": "enterDuress removes UNLOCK, sets DURESS",
+      "actual": "unlock cleared on duress entry",
+      "pass": true,
+      "ms": 0
+    },
+    {
+      "id": "S50",
+      "category": "parsing",
+      "name": "Sample-name migration clears Ada without identity",
+      "expected": "Ada cleared only when no owner/vault",
+      "actual": "migration guard present",
+      "pass": true,
+      "ms": 0
+    }
+  ]
+}

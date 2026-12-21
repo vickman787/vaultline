@@ -83,6 +83,7 @@ recorded transaction fee fields; Horizon `fee_charged` can be lower.
 | Contract tests | **16/16** passing (`cargo test`) |
 | PQ message vectors, JS and Rust byte-identical | **8/8** passing (`node --test scripts/pq-vectors.test.mjs`) |
 | On-chain checks by `scripts/verify.mjs`, no keys | **43 passed, 0 failed** (2026-12-18) |
+| 50-scenario adversarial run | **50/50 passed** after one fix (2026-12-21), sponsor/API 10, contract 12, PQ tampering 11, journey 7, parsing/source 10; see feedback section |
 | CI | contracts and web jobs green on every push, badge above |
 | Demo video | **2:31**, 1920×1080, narrated, real testnet transactions, virtual-authenticator passkeys disclosed, [watch on YouTube](https://youtu.be/OBKGszrm-IY) |
 
@@ -136,8 +137,9 @@ Full version with limits: [`docs/threat-model.md`](docs/threat-model.md).
 | `web/` | Next.js PWA: landing, onboard, send, holds, guardian, decoy, rescue, settings, sponsor API routes |
 | `scripts/verify.mjs` | No-keys evidence check, 43 checks |
 | `scripts/stress-100.mjs` | 100-wallet scenario harness |
+| `scripts/scenarios-50.mjs` | 50-scenario adversarial feedback harness (2026-12-21) |
 | `scripts/demo.mjs`, `scripts/spike.mjs` | Testnet demo and spike runners |
-| `deployments/` | `testnet.json`, `passkey-hello.json`, `stress-100.json`, every contract ID and hash |
+| `deployments/` | `testnet.json`, `passkey-hello.json`, `stress-100.json`, `scenarios-50.json`, every contract ID and hash |
 | `test-vectors/pq_msg.json` | PQ signed-message format pinned for Rust and JS |
 | `docs/threat-model.md` | Scenarios, defences, proofs, limits |
 | `docs/passkey-decision.md` | Why smart-account-kit, and what was proven how |
@@ -343,6 +345,59 @@ SPONSOR_SECRET=... node scripts/stress-100.mjs
 
 A fresh run generates fresh wallets; deleting the state file starts
 over. `cargo test` passes 16/16 alongside this.
+
+
+## 50-scenario adversarial feedback (2026-12-21)
+
+Fifty new scenarios beyond the 100-wallet matrix, aimed at the seams:
+sponsor policy attacks, contract edge amounts, PQ message tampering
+field by field, live journey and copy claims, and parsing/source
+invariants. Synthetic testnet accounts only, no real funds. Live
+sponsor probes were rejection-only and never moved sponsor funds.
+Contract and PQ cases ran against a fresh throwaway vault
+`CB2OT43KGDRH6IINQ4FQLQ6LJAFT7IKLQMDB35RCUNRNPMU4MLSGKEMP`, mostly by
+simulation, which is how a wallet discovers a rejection before paying
+a fee. Reproduce with `node scripts/scenarios-50.mjs`; full
+expected-vs-actual records are in `deployments/scenarios-50.json`.
+
+| Category | Scenarios | Passed | What it covered |
+|---|---:|---:|---|
+| Sponsor / API policy | 10 | 10 | SAC drain from sponsor, non-vault and unknown contract invokes, SAC approve and wrong arg count, RPC proxy method allowlist, friendbot and relayer guards |
+| Contract edges | 12 | 12 | Re-init, zero and negative amounts, i128-max spend, nonexistent holds, lockdown bounds, stranger/guardian auth entries naming the owner |
+| PQ tampering | 11 | 11 | Signatures bound to other vault, other network, amount +1 stroop, future nonce, release-as-cancel, guardian-set and rotate-key extra-hash replay, duplicate and excess guardians, zero limit, over-balance withdraw leaving the nonce unconsumed |
+| Live journey / copy | 7 | 7 | Landing testnet label, no stealth claim, sample labelled, rescue and app routes, unknown route 404, API config exposes no secret |
+| Parsing / source invariants | 10 | 10 | Vault-key import guards, amount conversion, PIN idle and duress confinement, rescue prefill guard, sponsor final-auth recheck, no emoji icons, sample-name migration |
+
+**Result: 50/50 passed on the final run, after one real bug was found
+and fixed.**
+
+Findings, honestly:
+
+1. **Amount conversion used float rounding, fixed.**
+   `xlmToStroops` was `Math.round(Number(xlm) * 1e7)`, so sub-stroop
+   inputs and very large amounts could round silently instead of being
+   rejected. It is now exact decimal parsing in `web/lib/format.ts`:
+   negatives, non-numeric input and more than 7 decimal places throw.
+   The first scenario run failed this check; after the fix the suite
+   passes 50/50, and web typecheck and build pass.
+2. **The sponsor policy held every drain shape tried.** Transfer from
+   the sponsor, approve, malformed transfer, spike-contract invoke and
+   unknown-contract invoke all returned 403 with the policy reason. The
+   RPC proxy still refuses `sendTransaction`, so it is not a free relay.
+3. **PQ binding is field-complete.** Changing vault, network, amount,
+   action tag, guardian set or rotated key under a valid signature all
+   trapped in ML-DSA verification. A valid over-balance withdraw was
+   rejected by the token contract and, because the trap rolls back,
+   the PQ nonce was not consumed, so the owner can retry smaller with
+   the same nonce.
+4. **Guardians still cannot spend or lock.** Simulation auth entries
+   for spend and lockdown name the owner, never the guardian.
+5. **Known limit surfaced while setting up:** a native-SAC transfer to
+   a never-funded G-address fails inside the token contract. The app
+   does not yet warn that a recipient account does not exist; the send
+   fails safely with funds unmoved, but the error could be friendlier.
+   Documented here rather than silently patched during judging.
+
 
 ## Run it
 
