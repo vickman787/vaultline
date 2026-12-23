@@ -173,7 +173,7 @@ async function submitSponsoredOnce(funcB64: string, authB64: string[]) {
     const sent = await serverRpc.sendTransaction(prepared);
     if (sent.status === 'ERROR' || sent.status === 'TRY_AGAIN_LATER') {
       const detail = sent.status === 'ERROR' ? JSON.stringify(sent.errorResult) : 'TRY_AGAIN_LATER';
-      if (/txBadSeq|TRY_AGAIN_LATER/.test(detail) && attempt < 9) {
+      if (/tx_?bad_?seq|TRY_AGAIN_LATER/i.test(detail) && attempt < 9) {
         await new Promise((r) => setTimeout(r, 1000 * (attempt + 1) + Math.random() * 2000));
         continue;
       }
