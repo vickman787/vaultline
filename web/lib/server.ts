@@ -132,39 +132,79 @@ export function rateLimit(req: Request, max = 30, windowMs = 60_000, bucket = 'd
   arr.push(now); hits.set(ip, arr);
   return arr.length <= max;
 }
-export async function submitSponsored(funcB64: string, authB64: string[]) {
+// The sponsor is ONE account, so concurrent sponsored calls race its
+// sequence number: without serialization most of a concurrent burst fails
+// txBadSeq / TRY_AGAIN_LATER and then polls a hash that will never land
+// (stress-purpose C14, 2026-12-23: 1/7 concurrent deposits landed, 92s
+// wall). Serialize submissions in-process, and retry sequence contention
+// (other server instances share the same sponsor) with a fresh account
+// read and re-simulation. Auth entries stay valid across retries: their
+// nonces are consumed only when a transaction actually lands.
+let sponsorQueue: Promise<unknown> = Promise.resolve();
+export function submitSponsored(funcB64: string, authB64: string[]) {
+  const run = sponsorQueue.then(() => submitSponsoredOnce(funcB64, authB64));
+  sponsorQueue = run.catch(() => undefined);
+  return run;
+}
+
+async function submitSponsoredOnce(funcB64: string, authB64: string[]) {
   const sponsorKp = getSponsor();
   const sponsor = sponsorKp.publicKey();
   const func = xdr.HostFunction.fromXdr(funcB64, 'base64');
   const auth = authB64.map((a) => xdr.SorobanAuthorizationEntry.fromXdr(a, 'base64'));
   const sponsorMayDeploy = await checkPolicy(func, sponsor);
   assertNoSponsorAuth(auth, sponsor, sponsorMayDeploy);
-  const account = await serverRpc.getAccount(sponsor);
-  const tx = new TransactionBuilder(account, { fee: BASE_FEE, networkPassphrase: NETWORK_PASSPHRASE })
-    .addOperation(Operation.invokeHostFunction({ func, auth }))
-    .setTimeout(120).build();
-  const sim = await serverRpc.simulateTransaction(tx);
-  if (rpc.Api.isSimulationError(sim)) throw new Error(sim.error);
-  if (BigInt(sim.minResourceFee) > MAX_RESOURCE_FEE) {
-    throw new PolicyError('Transaction too expensive to sponsor');
-  }
-  const prepared = rpc.assembleTransaction(tx, sim).build();
-  // Check the FINAL auth: assembleTransaction fills in simulated entries
-  // when the caller supplied none, which is exactly how the drain worked.
-  const op = prepared.operations[0] as Operation.InvokeHostFunction;
-  assertNoSponsorAuth(op.auth ?? [], sponsor, sponsorMayDeploy);
-  prepared.sign(sponsorKp);
-  const sent = await serverRpc.sendTransaction(prepared);
-  if (sent.status === 'ERROR') throw new Error(`send failed: ${JSON.stringify(sent.errorResult)}`);
-  for (let i = 0; i < 45; i++) {
-    const got = await serverRpc.getTransaction(sent.hash);
-    if (got.status === 'SUCCESS') {
-      return { hash: sent.hash, ledger: got.ledger, returnValue: got.returnValue ? jsonSafe(scValToNative(got.returnValue)) : undefined };
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const account = await serverRpc.getAccount(sponsor);
+    const tx = new TransactionBuilder(account, { fee: BASE_FEE, networkPassphrase: NETWORK_PASSPHRASE })
+      .addOperation(Operation.invokeHostFunction({ func, auth }))
+      .setTimeout(120).build();
+    const sim = await serverRpc.simulateTransaction(tx);
+    if (rpc.Api.isSimulationError(sim)) throw new Error(sim.error);
+    if (BigInt(sim.minResourceFee) > MAX_RESOURCE_FEE) {
+      throw new PolicyError('Transaction too expensive to sponsor');
     }
-    if (got.status === 'FAILED') throw new Error(`Transaction ${sent.hash} failed on-chain`);
-    await new Promise((r) => setTimeout(r, 2000));
+    const prepared = rpc.assembleTransaction(tx, sim).build();
+    // Check the FINAL auth: assembleTransaction fills in simulated entries
+    // when the caller supplied none, which is exactly how the drain worked.
+    const op = prepared.operations[0] as Operation.InvokeHostFunction;
+    assertNoSponsorAuth(op.auth ?? [], sponsor, sponsorMayDeploy);
+    prepared.sign(sponsorKp);
+    const sent = await serverRpc.sendTransaction(prepared);
+    if (sent.status === 'ERROR' || sent.status === 'TRY_AGAIN_LATER') {
+      const detail = sent.status === 'ERROR' ? JSON.stringify(sent.errorResult) : 'TRY_AGAIN_LATER';
+      if (/txBadSeq|TRY_AGAIN_LATER/.test(detail) && attempt < 5) {
+        await new Promise((r) => setTimeout(r, 1200 * (attempt + 1)));
+        continue;
+      }
+      throw new Error(`send failed: ${detail}`);
+    }
+    let retryAfterFailure = false;
+    for (let i = 0; i < 45; i++) {
+      const got = await serverRpc.getTransaction(sent.hash);
+      if (got.status === 'SUCCESS') {
+        return { hash: sent.hash, ledger: got.ledger, returnValue: got.returnValue ? jsonSafe(scValToNative(got.returnValue)) : undefined };
+      }
+      if (got.status === 'FAILED') {
+        // Concurrent vault writes can invalidate the simulated footprint /
+        // resource budget between simulation and inclusion (stress-purpose
+        // C8: lockdown write bytes 2732 > simulated 2632 after racing
+        // requests grew instance storage). Auth nonces are only consumed
+        // on success, so re-simulating and resubmitting is safe; a call
+        // that now genuinely fails (e.g. over limit) fails simulation on
+        // the next attempt and surfaces that error instead.
+        if (attempt < 5) { retryAfterFailure = true; break; }
+        throw new Error(`Transaction ${sent.hash} failed on-chain`);
+      }
+      await new Promise((r) => setTimeout(r, 2000));
+    }
+    if (retryAfterFailure) {
+      await new Promise((r) => setTimeout(r, 1200 * (attempt + 1)));
+      continue;
+    }
+    throw new Error(`Transaction ${sent.hash} not confirmed in time`);
   }
-  throw new Error(`Transaction ${sent.hash} not confirmed in time`);
+  throw new Error('send failed: sponsor sequence contention, retries exhausted');
 }
 const jsonSafe = (v: unknown): unknown =>
   typeof v === 'bigint' ? v.toString() : Array.isArray(v) ? v.map(jsonSafe)

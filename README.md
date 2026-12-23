@@ -84,6 +84,7 @@ recorded transaction fee fields; Horizon `fee_charged` can be lower.
 | PQ message vectors, JS and Rust byte-identical | **8/8** passing (`node --test scripts/pq-vectors.test.mjs`) |
 | On-chain checks by `scripts/verify.mjs`, no keys | **43 passed, 0 failed** (2026-12-18) |
 | 50-scenario adversarial run | **50/50 passed** after one fix (2026-12-21), sponsor/API 10, contract 12, PQ tampering 11, journey 7, parsing/source 10; see feedback section |
+| Purpose stress test, races and concurrency | **12/14 cases passed live** (2026-12-23), 207 transactions, 12.78 XLM fees, submit-to-final p50 **4.84 s** / p95 **8.05 s**; contract invariants held in every race, two submission-path bugs found and fixed, see feedback section |
 | CI | contracts and web jobs green on every push, badge above |
 | Demo video | **2:31**, 1920×1080, narrated, real testnet transactions, virtual-authenticator passkeys disclosed, [watch on YouTube](https://youtu.be/OBKGszrm-IY) |
 
@@ -138,8 +139,9 @@ Full version with limits: [`docs/threat-model.md`](docs/threat-model.md).
 | `scripts/verify.mjs` | No-keys evidence check, 43 checks |
 | `scripts/stress-100.mjs` | 100-wallet scenario harness |
 | `scripts/scenarios-50.mjs` | 50-scenario adversarial feedback harness (2026-12-21) |
+| `scripts/stress-purpose.mjs` | Purpose stress harness, concurrency and races (2026-12-23) |
 | `scripts/demo.mjs`, `scripts/spike.mjs` | Testnet demo and spike runners |
-| `deployments/` | `testnet.json`, `passkey-hello.json`, `stress-100.json`, `scenarios-50.json`, every contract ID and hash |
+| `deployments/` | `testnet.json`, `passkey-hello.json`, `stress-100.json`, `scenarios-50.json`, `stress-purpose.json`, every contract ID and hash |
 | `test-vectors/pq_msg.json` | PQ signed-message format pinned for Rust and JS |
 | `docs/threat-model.md` | Scenarios, defences, proofs, limits |
 | `docs/passkey-decision.md` | Why smart-account-kit, and what was proven how |
@@ -398,6 +400,97 @@ Findings, honestly:
    fails safely with funds unmoved, but the error could be friendlier.
    Documented here rather than silently patched during judging.
 
+
+## Purpose stress test (feedback, 2026-12-23)
+
+The earlier runs proved each mechanism once. This run asked whether
+Vaultline still works for what it is built for when everything happens
+at once: a stolen phone hammering spends, a guardian racing a robber's
+matured hold, a captured vault-key signature replayed in parallel, a
+lockdown landing mid-attack, many users onboarding through one fee
+sponsor. Fourteen cases, races pre-built against identical state and
+fired concurrently with distinct fee payers, invariants read back on
+chain afterwards. Synthetic testnet accounts only, no real funds; live
+sponsor probes stayed under its rate limit and the drain probe was
+rejection-only. Reproduce with `node scripts/stress-purpose.mjs`; full
+records, including the two failures and their diagnoses, are in
+`deployments/stress-purpose.json`.
+
+**Measured:** 207 submitted transactions, 12.78 XLM total testnet fees,
+submit-to-final latency p50 4.84 s and p95 8.05 s across 181 timed
+transactions. Live site returned 200 before and after, and
+`scripts/verify.mjs` still passed 43/43.
+
+| Case | Race | Result |
+|---|---|---|
+| C1 | 20 concurrent 1-XLM spends against a 10-XLM daily limit | Exactly 10 landed, spent exactly 10, balance conserved |
+| C2 | 10 concurrent 0.5-XLM spends, limit exactly 5, then +1 stroop | Exact limit allowed, 1 stroop over rejected |
+| C3 | Matured hold, execute vs guardian cancel, 3 rounds | Exactly one winner each round, both outcomes seen, balance always matched hold status |
+| C4 / C5 | 6 concurrent executes, 6 concurrent guardian cancels, one hold | Exactly 1 succeeded each, paid or cancelled once, never twice |
+| C6 | Same signed `withdraw_pq` submitted 6 times concurrently | 1 succeeded, PQ nonce moved 0 to 1 exactly once |
+| C7 | PQ withdraw 8 vs matured hold execute 8, balance 10 | One winner, balance 2, nonce moved only when the PQ path won |
+| C8 | Lockdown racing 8 spends and 4 hold requests | **Failed live, see finding 2** |
+| C9 | Guardian cancels 10 holds concurrently | 10/10 cancelled, 7.5 s wall |
+| C10 | 12 vaults onboard in parallel, deploy, init, deposit, hold, cancel | 12/12, 27.7 vaults per minute, no cross-vault interference |
+| C11 | Hold expiry boundary | Execute 2 s early rejected, executable 2.8 s after `unlock_at`, ledger-time lag, no early release |
+| C12 | Rescue, 3 pending holds then withdraw all, key alone | All holds cancelled, vault emptied, about 21 s |
+| C13 | 100 live `/api/rpc` reads at concurrency 20 | 100/100, 20.5 requests per second, no rate limiting |
+| C14 | 7 concurrent sponsored deposits through the live site, drain probe, pre-armed lockdown | **Failed live, see finding 1** |
+
+**Result: 12/14 cases passed live. The contract invariants held in
+every race. Both failures were in the submission path, and both are
+fixed.**
+
+Findings, honestly:
+
+1. **Critical, live: the fee sponsor collapsed under concurrency,
+   fixed.** Seven concurrent sponsored deposits against the live site,
+   only 1 of 7 landed. The sponsor is one account and submissions were
+   not serialized, so concurrent requests built on the same sequence
+   number, hit sequence contention, then polled hashes that would
+   never land for about 92 seconds before returning 502. Any burst of
+   simultaneous users hit this, and a duress lockdown fired during a
+   burst could have been delayed or lost, which is the one transaction
+   that must never be lost. The fix in `web/lib/server.ts` serializes
+   sponsored submissions through an in-process queue and retries with
+   a fresh account read and re-simulation on sequence contention.
+   Local regression after the fix: 7/7 deposits landed in 37.4 s
+   serialized, drain probe still 403, pre-armed lockdown fired in
+   4.6 s. Serialized means a burst queues at roughly one transaction
+   per ledger instead of failing; that is the honest throughput of a
+   single sponsor account, and a production deployment would shard
+   sponsors or use a relayer.
+2. **Lockdown could fail under concurrent vault writes, fixed.**
+   Lockdown racing 8 spends and 4 hold requests failed on chain in 2
+   of 3 runs, all 8 spends landed, `lockdown_until` stayed 0.
+   Diagnosis from the diagnostic events: racing hold requests grew
+   instance storage after the lockdown transaction was simulated, so
+   its resource budget was stale by the time it landed, write bytes
+   2,732 against 2,632 simulated. The contract logic was never wrong;
+   submission freshness was. Two fixes: the sponsor now retries a
+   FAILED submission with re-simulation, which is safe because an
+   authorization nonce is only consumed on success and a genuinely
+   invalid call fails simulation on retry and surfaces that error; and
+   `fireLockdown` in `web/lib/vault.ts` retries the pre-armed submit
+   3 times before clearing the arm and falling through to a
+   fingerprint prompt. In the real app the sponsor already
+   re-simulates at fire time, which narrows this window; the retries
+   close it.
+3. **What the races proved.** The daily limit is a contract invariant,
+   not a UI suggestion: parallelism cannot spend past it, to the
+   stroop. A hold pays at most once and cancels at most once however
+   many parties race it, and execute-versus-cancel always resolves to
+   exactly one outcome with the balance to match. A captured PQ
+   signature is worth exactly one withdrawal however many copies are
+   submitted at once. Money was conserved in every case, checked from
+   chain state after the dust settled, not from client claims.
+4. **Timing is ledger-bound, stated plainly.** Guardian response,
+   rescue and lockdown all complete in seconds, dominated by the
+   roughly 5-second ledger close, p50 4.84 s submit-to-final. A
+   guardian has the full hold window, 24 hours in production, so
+   seconds of latency are not the binding constraint; the sponsor
+   queue in finding 1 is the part that had to be fixed so those
+   seconds never become a silent 92-second failure.
 
 ## Run it
 

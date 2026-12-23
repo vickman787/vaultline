@@ -267,11 +267,20 @@ export async function fireLockdown(): Promise<void> {
   if (!state.vaultId || !state.owner) return;
   const arm = state.lockdownArm;
   if (arm && arm.vaultId === state.vaultId) {
-    try {
-      await submitFunc(arm.func, arm.auth);
-      saveState({ lockdownArm: undefined });
-      return;
-    } catch { saveState({ lockdownArm: undefined }); /* stale/used: fall through */ }
+    // Retry the pre-armed submit before giving up on it: a transient
+    // sponsor/network failure must not silently drop the silent path and
+    // fall through to a fingerprint prompt in front of a robber. The auth
+    // nonce is consumed only when a transaction lands, so retry is safe.
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        await submitFunc(arm.func, arm.auth);
+        saveState({ lockdownArm: undefined });
+        return;
+      } catch {
+        if (attempt < 2) await new Promise((r) => setTimeout(r, 3000));
+      }
+    }
+    saveState({ lockdownArm: undefined }); /* stale/used: fall through */
   }
   await invoke(state.vaultId, 'lockdown', [scU64(LOCKDOWN_SECS)]);
 }
