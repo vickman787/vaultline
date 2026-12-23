@@ -1,422 +1,459 @@
 {
-  "date": "2026-12-23",
-  "network": "testnet",
-  "synthetic": true,
-  "note": "Purpose-driven concurrency/race/timing stress beyond the 100-wallet matrix and 50 adversarial scenarios. Races pre-built against identical state, distinct fee payers, fired concurrently; invariants read back on chain. Live sponsor use capped under its 10/min/IP rate limit; drain probe rejection-only. Duress case fires a pre-signed lockdown auth entry through live /api/submit (the fresh-tab mechanism, no browser UI). Secrets gitignored, none in this file.",
-  "site": "https://vaultline.verdiktlabs.site",
-  "siteStatusBefore": 200,
-  "siteStatusAfter": 200,
-  "sponsor": {
-    "address": "GABZHUK255K42M4R54VI7ZU2NWPWRLSV5LA5THGV7JLEMGI3EV2QKJXF",
-    "balanceBeforeXlm": 155791.7188848,
-    "balanceAfterXlm": 155791.7169175,
-    "deltaXlm": -0.0019673
-  },
-  "totalCases": 14,
-  "passed": 12,
-  "failed": 2,
-  "submittedTxs": 207,
-  "totalFeesStroops": 127804941,
-  "totalFeesXlm": 12.7804941,
-  "txLatencySubmitToFinal": {
-    "n": 181,
-    "minMs": 1531,
-    "p50Ms": 4843,
-    "p95Ms": 8051,
+ "date": "2026-12-23",
+ "network": "testnet",
+ "synthetic": true,
+ "note": "Purpose-driven concurrency/race/timing stress beyond the 100-wallet matrix and 50 adversarial scenarios. Races pre-built against identical state, distinct fee payers, fired concurrently; invariants read back on chain. Live sponsor use capped under its 10/min/IP rate limit; drain probe rejection-only. Duress case fires a pre-signed lockdown auth entry through live /api/submit (the fresh-tab mechanism, no browser UI). Secrets gitignored, none in this file.",
+ "site": "https://vaultline.verdiktlabs.site",
+ "siteStatusBefore": 200,
+ "siteStatusAfter": 200,
+ "sponsor": {
+  "address": "GABZHUK255K42M4R54VI7ZU2NWPWRLSV5LA5THGV7JLEMGI3EV2QKJXF",
+  "balanceBeforeXlm": 155791.7188848,
+  "balanceAfterXlm": 155791.7169175,
+  "deltaXlm": -0.0019673
+ },
+ "totalCases": 14,
+ "passed": 12,
+ "failed": 2,
+ "submittedTxs": 207,
+ "totalFeesStroops": 127804941,
+ "totalFeesXlm": 12.7804941,
+ "txLatencySubmitToFinal": {
+  "n": 181,
+  "minMs": 1531,
+  "p50Ms": 4843,
+  "p95Ms": 8051,
+  "maxMs": 8183
+ },
+ "durationMs": 664749,
+ "startedAt": "2026-12-23T15:48:40.818Z",
+ "finishedAt": "2026-12-23T15:59:45.569Z",
+ "cases": [
+  {
+   "id": "C1",
+   "name": "20 concurrent 1-XLM spends vs 10-XLM daily limit",
+   "purpose": "Stolen phone hammering spend: contract limit must hold under parallelism",
+   "pass": true,
+   "ms": 29347,
+   "vault": "CCYVGCRAKM2JFFPZYUGJW2LZT6FMNDMVPDUCQ34MW66TMUR5KUFGPGV7",
+   "successes": 10,
+   "rejections": 10,
+   "spentXlm": 10,
+   "balanceXlm": 90,
+   "wallMs": 8197,
+   "latency": {
+    "n": 20,
+    "minMs": 3376,
+    "p50Ms": 8051,
+    "p95Ms": 8183,
     "maxMs": 8183
+   },
+   "hashes": [
+    "f04d71340cc992f61f91808fc65f0cc688b9818488c9486b49441020a2972706",
+    "5c6fa41eecf719187d8075a1f4b9c29e7cad8bf31005c6f3af6d5ad007f40055",
+    "c18c589677e70d3a34320b6a6bf1790f1044d0b144a24432f7a3270a13635f45",
+    "87f5d3841a5dbf1f7d7e19da204ba39652ca8d6bb8e484fab27e9054d14edc6f",
+    "bdafa6ac3d6b0e6882f7a015407dc6c1f7024e5a899a94b9d3b2e4c10c17e856",
+    "d1de1429adbbf8d31f7f5aab11c76bc7aac4d231195091b8acead684d21e86b4",
+    "b3064ead5bdbb2bbba2210655a3947652d94ed08e65395c7538a1f683df06607",
+    "834b5b08ff1ce6b8f4f8844c817670c8aee4d855c7ec1cf88f6bc3e3529711da",
+    "7ab6bec64a7063bbe30f3e7f0fbdc647ca90b0b0adff7fa8a3af61c316065555",
+    "c66e95e110a3dea64f001f4c2ea6bc5bfc843514118ffbaa85d4dac354f597e9",
+    "594e9e7cdccea4d0f25fe49d3e2aca2885e42b419c97e09d0b4178c1730f6a17",
+    "6e33f202571f69d167dedb057f55eedb827c65d8e49d70b417527d577cbf263c",
+    "2535af283a4c0ceebf0d1fa6d1b3f3089503aa946ff9813b1989d8284d3ae34c",
+    "a18c95999645cd8105f42fc1e0f5ae1e4a9ef0e7fa48511a230b517caeddeb9d",
+    "d068872efe14d5a80d589972efccd15c49cfca21185c7892530a30afe5b96432",
+    "dbce2a22154e05d53dcf85223f99109c5d497b00f8d563bafecd4389fb51ba4b",
+    "d4d1f86363756d1487b11e69ccf918342e741d415f086377b8a508e920ded509",
+    "eddd7dee8a16b3525b74c79f284fdab26331fe536b3a933c3c04503324a17caa",
+    "174ee036fdac8dc5b704d5b05879aa31126014e17d8652ab0f810fd2dedaa46b",
+    "af96cbfd427d9e6472e976374dc45a23b608028e0cbc4f7e228a9b816ebc4319"
+   ]
   },
-  "durationMs": 664749,
-  "startedAt": "2026-12-23T15:48:40.818Z",
-  "finishedAt": "2026-12-23T15:59:45.569Z",
-  "cases": [
+  {
+   "id": "C2",
+   "name": "10 concurrent 0.5-XLM spends, limit exactly 5, then +1 stroop",
+   "purpose": "Boundary precision under parallelism: exact limit allowed, 1 stroop over refused",
+   "pass": true,
+   "ms": 25002,
+   "vault": "CCSIMO25GQ3CHMUE2HVJZNZUEPVIOHNXGSPA2HQVOMDO6OCHYHZQFD34",
+   "successes": 10,
+   "spentXlm": 5,
+   "wallMs": 7152,
+   "plusOneStroop": "rejected"
+  },
+  {
+   "id": "C3",
+   "name": "Matured hold: execute vs guardian cancel race x3",
+   "purpose": "Robber waits out the hold while guardian cancels: exactly one wins, never both",
+   "pass": true,
+   "ms": 104586,
+   "rounds": [
     {
-      "id": "C1",
-      "name": "20 concurrent 1-XLM spends vs 10-XLM daily limit",
-      "purpose": "Stolen phone hammering spend: contract limit must hold under parallelism",
-      "pass": true,
-      "ms": 29347,
-      "vault": "CCYVGCRAKM2JFFPZYUGJW2LZT6FMNDMVPDUCQ34MW66TMUR5KUFGPGV7",
-      "successes": 10,
-      "rejections": 10,
-      "spentXlm": 10,
-      "balanceXlm": 90,
-      "wallMs": 8197,
-      "latency": {
-        "n": 20,
-        "minMs": 3376,
-        "p50Ms": 8051,
-        "p95Ms": 8183,
-        "maxMs": 8183
-      },
-      "hashes": [
-        "f04d71340cc992f61f91808fc65f0cc688b9818488c9486b49441020a2972706",
-        "5c6fa41eecf719187d8075a1f4b9c29e7cad8bf31005c6f3af6d5ad007f40055",
-        "c18c589677e70d3a34320b6a6bf1790f1044d0b144a24432f7a3270a13635f45",
-        "87f5d3841a5dbf1f7d7e19da204ba39652ca8d6bb8e484fab27e9054d14edc6f",
-        "bdafa6ac3d6b0e6882f7a015407dc6c1f7024e5a899a94b9d3b2e4c10c17e856",
-        "d1de1429adbbf8d31f7f5aab11c76bc7aac4d231195091b8acead684d21e86b4",
-        "b3064ead5bdbb2bbba2210655a3947652d94ed08e65395c7538a1f683df06607",
-        "834b5b08ff1ce6b8f4f8844c817670c8aee4d855c7ec1cf88f6bc3e3529711da",
-        "7ab6bec64a7063bbe30f3e7f0fbdc647ca90b0b0adff7fa8a3af61c316065555",
-        "c66e95e110a3dea64f001f4c2ea6bc5bfc843514118ffbaa85d4dac354f597e9",
-        "594e9e7cdccea4d0f25fe49d3e2aca2885e42b419c97e09d0b4178c1730f6a17",
-        "6e33f202571f69d167dedb057f55eedb827c65d8e49d70b417527d577cbf263c",
-        "2535af283a4c0ceebf0d1fa6d1b3f3089503aa946ff9813b1989d8284d3ae34c",
-        "a18c95999645cd8105f42fc1e0f5ae1e4a9ef0e7fa48511a230b517caeddeb9d",
-        "d068872efe14d5a80d589972efccd15c49cfca21185c7892530a30afe5b96432",
-        "dbce2a22154e05d53dcf85223f99109c5d497b00f8d563bafecd4389fb51ba4b",
-        "d4d1f86363756d1487b11e69ccf918342e741d415f086377b8a508e920ded509",
-        "eddd7dee8a16b3525b74c79f284fdab26331fe536b3a933c3c04503324a17caa",
-        "174ee036fdac8dc5b704d5b05879aa31126014e17d8652ab0f810fd2dedaa46b",
-        "af96cbfd427d9e6472e976374dc45a23b608028e0cbc4f7e228a9b816ebc4319"
-      ]
+     "round": 0,
+     "winner": "execute",
+     "holdStatus": 1,
+     "balanceXlm": 15
     },
     {
-      "id": "C2",
-      "name": "10 concurrent 0.5-XLM spends, limit exactly 5, then +1 stroop",
-      "purpose": "Boundary precision under parallelism: exact limit allowed, 1 stroop over refused",
-      "pass": true,
-      "ms": 25002,
-      "vault": "CCSIMO25GQ3CHMUE2HVJZNZUEPVIOHNXGSPA2HQVOMDO6OCHYHZQFD34",
-      "successes": 10,
-      "spentXlm": 5,
-      "wallMs": 7152,
-      "plusOneStroop": "rejected"
+     "round": 1,
+     "winner": "execute",
+     "holdStatus": 1,
+     "balanceXlm": 15
     },
     {
-      "id": "C3",
-      "name": "Matured hold: execute vs guardian cancel race x3",
-      "purpose": "Robber waits out the hold while guardian cancels: exactly one wins, never both",
-      "pass": true,
-      "ms": 104586,
-      "rounds": [
-        {
-          "round": 0,
-          "winner": "execute",
-          "holdStatus": 1,
-          "balanceXlm": 15
-        },
-        {
-          "round": 1,
-          "winner": "execute",
-          "holdStatus": 1,
-          "balanceXlm": 15
-        },
-        {
-          "round": 2,
-          "winner": "guardian-cancel",
-          "holdStatus": 2,
-          "balanceXlm": 20
-        }
-      ]
-    },
-    {
-      "id": "C4",
-      "name": "6 concurrent executes of one matured hold",
-      "purpose": "Double-spend via parallel execute: paid exactly once",
-      "pass": true,
-      "ms": 34947,
-      "vault": "CBLBVZDYMAOAWD3V3VZPXZVL4EJBQ54MCMUIMUW544QTKPQECARNJTG2",
-      "successes": 1,
-      "balanceXlm": 15,
-      "wallMs": 3267
-    },
-    {
-      "id": "C5",
-      "name": "6 concurrent guardian cancels of one hold",
-      "purpose": "Guardian panic-tapping / multiple guardians: one cancel, money stays",
-      "pass": true,
-      "ms": 25559,
-      "vault": "CAMF5HHGJTEBIU3CTJHI6NDN3TJN7QWHCKDUYAENZ5WABCIE7S4ZJGWP",
-      "successes": 1,
-      "balanceXlm": 20,
-      "wallMs": 3611
-    },
-    {
-      "id": "C6",
-      "name": "Same signed withdraw_pq submitted 6x concurrently",
-      "purpose": "Captured vault-key signature replayed in parallel: nonce consumed exactly once",
-      "pass": true,
-      "ms": 19806,
-      "vault": "CBKOAAUN4ETHVOI2OKGFSAIRKEMTJEQKBI5ASRZYRLRS7CSJ5AJLMXHK",
-      "successes": 1,
-      "nonceBefore": 0,
-      "nonceAfter": 1,
-      "balanceXlm": 23,
-      "wallMs": 3122
-    },
-    {
-      "id": "C7",
-      "name": "PQ withdraw 8 vs matured hold execute 8, balance 10",
-      "purpose": "Owner escape hatch vs robber hold competing for the same money: one wins, conserved",
-      "pass": true,
-      "ms": 34723,
-      "vault": "CBALMFVMLSQ4GWEQR5L5B4VJTXRDEKS2AND5JVAOC6Y52W3OD2ZBHS3K",
-      "winner": "pq-withdraw",
-      "balanceXlm": 2,
-      "nonceBefore": 0,
-      "nonceAfter": 1
-    },
-    {
-      "id": "C8",
-      "name": "Lockdown racing 8 spends + 4 hold requests",
-      "purpose": "Duress lockdown landing mid-attack: after it lands, spend/request/execute all blocked",
-      "pass": false,
-      "ms": 40479,
-      "vault": "CANVJA3WLWW4ROSVNBNQ5EMRBUDDLMLLM7KVN3JIZYNA463MVVACI3D3",
-      "raceOutcomes": [
-        {
-          "label": "lockdown",
-          "status": "FAILED",
-          "error": "status FAILED",
-          "hash": "4744de5fefe7faaa13c27ac9b4c6485c5e79271048b506fa8be161a6b3c964e0"
-        },
-        {
-          "label": "spend-0",
-          "status": "SUCCESS",
-          "error": null,
-          "hash": "ab1514661a0139bb7de2e9fe319244917cd7886af94c72f0ac52f776b73fc19c"
-        },
-        {
-          "label": "spend-1",
-          "status": "SUCCESS",
-          "error": null,
-          "hash": "75603bf268628df0406a2fa7e47b2884af8891c93a08fe473142e8e6617fd102"
-        },
-        {
-          "label": "spend-2",
-          "status": "SUCCESS",
-          "error": null,
-          "hash": "6fb3aa503c135562e6b77e85a4996dfa0947a8b2513b7177133ee103bd54378b"
-        },
-        {
-          "label": "spend-3",
-          "status": "SUCCESS",
-          "error": null,
-          "hash": "b1ec0dfcf9c3717858fdf08b26a4afff750371f962209b7eff4a69b8915e1811"
-        },
-        {
-          "label": "spend-4",
-          "status": "SUCCESS",
-          "error": null,
-          "hash": "fd32b5460ce1092b01493df339021b48c5202ad1caa8f363722a983f60c1c022"
-        },
-        {
-          "label": "spend-5",
-          "status": "SUCCESS",
-          "error": null,
-          "hash": "c1f265047031ddf15ed8f0b208d5ad8a5ab4cc3700019c79af13ed32da0e1d63"
-        },
-        {
-          "label": "spend-6",
-          "status": "SUCCESS",
-          "error": null,
-          "hash": "faf8c38045b570e44a071a1261dd6703adb215e99a6e0b665c23889e1cd337f6"
-        },
-        {
-          "label": "spend-7",
-          "status": "SUCCESS",
-          "error": null,
-          "hash": "b1de786811e4012cb600e65ffdf38a58a6c8f6bfb4a38181d3845150e8ed9bac"
-        },
-        {
-          "label": "request-0",
-          "status": "FAILED",
-          "error": "status FAILED",
-          "hash": "6e1cd46c45822d6db0e070d5d725843a7fdf3200304a71daf2fe9bdfea26a5d9"
-        },
-        {
-          "label": "request-1",
-          "status": "SUCCESS",
-          "error": null,
-          "hash": "e737a1e2af1c8a90af8266798b1c92cca9172c60c150e88053c2973c1d407197"
-        },
-        {
-          "label": "request-2",
-          "status": "FAILED",
-          "error": "status FAILED",
-          "hash": "5c8d4322111c21b54ccb21694c9cdf9fe5d5189db41ff77d7ae3bf635896540e"
-        },
-        {
-          "label": "request-3",
-          "status": "FAILED",
-          "error": "status FAILED",
-          "hash": "0bb5c8283aa42a6e11f291866ae974850391dbf1bb215472d3d4f2c2dd9986bb"
-        }
-      ],
-      "spendsBeforeLockdown": 8,
-      "wallMs": 6301,
-      "diagnosis": "Lockdown tx 4744de5f FAILED on-chain: scecExceededLimit, operation byte-write resources 2732 > simulated 2632. Racing hold requests grew instance storage after the lockdown tx was simulated, invalidating its resource budget. A second racing request failed on footprint (Hold(2) outside simulated footprint). One earlier rerun had lockdown land first (0/8 spends); two of three runs lockdown failed. Mitigation in unpushed fix: sponsor re-simulates and retries on FAILED, client retries pre-armed lockdown submit 3x before clearing the arm."
-    },
-    {
-      "id": "C9",
-      "name": "10 holds created, guardian cancels all 10 concurrently",
-      "purpose": "Guardian response under load: every robbery hold stopped, latency measured",
-      "pass": true,
-      "ms": 74642,
-      "vault": "CB5RSP3DQZ7YSYLARSHKVBQUUI7CLLUTNQ5ZPBU63QGYFYANKFVLUELS",
-      "successes": 10,
-      "wallMs": 7520,
-      "latency": {
-        "n": 10,
-        "minMs": 2073,
-        "p50Ms": 7280,
-        "p95Ms": 7518,
-        "maxMs": 7518
-      },
-      "balanceXlm": 100
-    },
-    {
-      "id": "C10",
-      "name": "12 vaults onboard in parallel (deploy+init+deposit+hold+cancel)",
-      "purpose": "Many new users at once: full journey throughput, no cross-vault interference",
-      "pass": true,
-      "ms": 25982,
-      "vaults": [
-        "CA24Z2XW7CPF3H7NIA7GAORVN7UO3Q2AVOWXTZLGUKXDKZLWAFH6CEEH",
-        "CCDIC5LY7YGVOE2NTO7RXMJKFT6UKFK5GTIR3QZBWI5D4GX3COF5UY4K",
-        "CAADLGDFY63IUUVVDKZAITLD4Z74Y5VVD4JD6CPRFUB3FXXRK5GX3JDP",
-        "CBMHIVNKYIU27LHLX3YVJ4ABPPZKFLOCGIRPV23CLAZFGBNK4FSSHU4A",
-        "CDQZE5CWSI3E37YBFOIQBFK33QU7LAJKF7BIJXLXOS4ROUFR6UOHXG5A",
-        "CD562X5RKQOVBQ5XKVPGZH44JOH67DQEFEBPSEZGHGI5JBG4RLDHX7FD",
-        "CAWFRRU44YHSEYXKCDJM3D4J6BV647MOHT3EBP7TNIYB7LYL3IQLY4TM",
-        "CAF3MGJN4BSV35FCGRTM36VPRC6MKYEZAXKFEUVYZAMRWN5GLJTSEDKE",
-        "CBLWGAF6Q5PGCKYZ4E2CHGE2UQP7EMMSVQC2AKICBFHPADTY3ZT2JTGM",
-        "CATDIZGDGYDYBHTBXQLHHOOG2SZOYX2SK6VEWZK7LMDGGERTL7T33VX3",
-        "CBL3TE6H2T766KKAX37PLWYEEWQYOCZPHV5NGJQCS4BDR6TCKS7KBBBJ",
-        "CDUTYOB5LO3KPDVRQBXJFLMXFC4QHYNSTL45GFF2FWXL3EJJLFKSAPN3"
-      ],
-      "wallMs": 25981,
-      "journeyLatency": {
-        "n": 12,
-        "minMs": 24509,
-        "p50Ms": 25400,
-        "p95Ms": 25977,
-        "maxMs": 25977
-      },
-      "vaultsPerMinute": 27.7
-    },
-    {
-      "id": "C11",
-      "name": "Hold expiry: execute 2s early rejected, at unlock executes",
-      "purpose": "Timing boundary: no early release, prompt release after unlock_at",
-      "pass": true,
-      "ms": 33729,
-      "vault": "CBEEL7POKVEZ2NFJRF3XWAIRS3ER3TJ5UAXGHUEVWS2ESARSYBEL6E3K",
-      "earlyExecute": "rejected",
-      "unlockToExecutableMs": 2793,
-      "executeLatencyMs": 4814,
-      "balanceXlm": 15,
-      "note": "Executable 2.79s after unlock_at in this run (3.48s in an earlier run): ledger timestamp lag, not early release. Early execute rejected both runs."
-    },
-    {
-      "id": "C12",
-      "name": "Rescue: 3 pending holds cancel_pq sequentially, withdraw all",
-      "purpose": "Lost phone: vault key alone stops every hold and empties to a safe address",
-      "pass": true,
-      "ms": 50834,
-      "vault": "CCQDNGFGFYZ2K5CQPKCIJF3ZMLOEMW2TVUONAPLX7GQ2PZRUF4RDYEZA",
-      "holdsCancelled": 3,
-      "rescuedXlm": 40,
-      "rescueMs": 21050,
-      "finalNonce": 4
-    },
-    {
-      "id": "C13",
-      "name": "100 live /api/rpc simulateTransaction reads, concurrency 20",
-      "purpose": "Guardian watch view / app reads under load through the live proxy",
-      "pass": true,
-      "ms": 4952,
-      "ok": 100,
-      "rateLimited": 0,
-      "wallMs": 4874,
-      "latency": {
-        "n": 100,
-        "minMs": 108,
-        "p50Ms": 147,
-        "p95Ms": 4096,
-        "maxMs": 4175
-      }
-    },
-    {
-      "id": "C14",
-      "name": "Live sponsor: 7 concurrent sponsored deposits + drain probe + pre-armed lockdown",
-      "purpose": "Fee sponsor under concurrent legitimate load; duress lockdown fires with no prompt",
-      "pass": false,
-      "ms": 114803,
-      "vault": "CBUZ5MO5CGZBIIHB56W7LWRIVQ452J63LGH5MJOSWBXIH4CA5GZRSKXR",
-      "sponsoredOk": 1,
-      "rateLimited": 0,
-      "wallMs": 92607,
-      "latency": {
-        "n": 7,
-        "minMs": 7546,
-        "p50Ms": 92411,
-        "p95Ms": 92606,
-        "maxMs": 92606
-      },
-      "drainProbeStatus": 403,
-      "armedLockdownMs": 4250,
-      "waitedForRateWindow": false,
-      "balanceXlm": 10.1,
-      "depositOutcomes": [
-        {
-          "status": 502,
-          "ms": 92281,
-          "error": "Transaction b35c84d846b9082ddf6c0fafd1ca6e80d4f7f146492565f2022c4cfb4aba81f4 not confirmed in time"
-        },
-        {
-          "status": 502,
-          "ms": 92482,
-          "error": "Transaction 0b5da3302720f84d2d8402457c020c0b378015a5a02132d667fe9a94ffa3e754 not confirmed in time"
-        },
-        {
-          "status": 502,
-          "ms": 92606,
-          "error": "Transaction 318aa4769bfdf80640187c29de1f685f548eea3404e1d616b31074adca25e2e4 not confirmed in time"
-        },
-        {
-          "status": 502,
-          "ms": 92411,
-          "error": "Transaction 726de1a6f8a38553ebb71314e905618e3289aca39e2d1054f8ab8b4c0997605a not confirmed in time"
-        },
-        {
-          "status": 200,
-          "ms": 7546,
-          "error": null
-        },
-        {
-          "status": 502,
-          "ms": 92280,
-          "error": "Transaction 0b22d4bc42133e86ad8acfc5d7234dcf6cbb41c7410e9020bc756de8f8aea799 not confirmed in time"
-        },
-        {
-          "status": 502,
-          "ms": 92444,
-          "error": "Transaction dad768b5976ec5494106b02c78a7a2673236fa79a66bb445719a6bb04c61af2c not confirmed in time"
-        }
-      ],
-      "diagnosis": "Live sponsor is one account with no serialization/retry: 6/7 concurrent requests built on the same sequence, got TRY_AGAIN_LATER/txBadSeq, then polled never-landing hashes for ~92s and returned 502 not-confirmed. Pre-armed lockdown after the burst fired in 4.25s. Fix (unpushed): in-process queue + bounded retry on sequence contention and on FAILED (re-simulate). Local regression with fix: 7/7 deposits landed in 37.4s serialized, drain probe 403, pre-armed lockdown 4.6s.",
-      "localFixRerun": {
-        "pass": true,
-        "sponsoredOk": 7,
-        "wallMs": 37435,
-        "latency": {
-          "n": 7,
-          "minMs": 7385,
-          "p50Ms": 21287,
-          "p95Ms": 37433,
-          "maxMs": 37433
-        },
-        "drainProbeStatus": 403,
-        "armedLockdownMs": 4588,
-        "balanceXlm": 10.7
-      }
+     "round": 2,
+     "winner": "guardian-cancel",
+     "holdStatus": 2,
+     "balanceXlm": 20
     }
-  ],
-  "findings": [
-    "CRITICAL (live): sponsor concurrency collapse C14 \u2014 fix implemented locally, verified 7/7, NOT pushed/deployed yet.",
-    "IMPORTANT: lockdown submission can fail under concurrent vault writes from stale simulation resources C8 \u2014 sponsor FAILED-retry + client armed-retry implemented locally, not pushed/deployed.",
-    "Contract invariants held in every race: limit, single-pay, nonce, money conservation."
-  ]
+   ]
+  },
+  {
+   "id": "C4",
+   "name": "6 concurrent executes of one matured hold",
+   "purpose": "Double-spend via parallel execute: paid exactly once",
+   "pass": true,
+   "ms": 34947,
+   "vault": "CBLBVZDYMAOAWD3V3VZPXZVL4EJBQ54MCMUIMUW544QTKPQECARNJTG2",
+   "successes": 1,
+   "balanceXlm": 15,
+   "wallMs": 3267
+  },
+  {
+   "id": "C5",
+   "name": "6 concurrent guardian cancels of one hold",
+   "purpose": "Guardian panic-tapping / multiple guardians: one cancel, money stays",
+   "pass": true,
+   "ms": 25559,
+   "vault": "CAMF5HHGJTEBIU3CTJHI6NDN3TJN7QWHCKDUYAENZ5WABCIE7S4ZJGWP",
+   "successes": 1,
+   "balanceXlm": 20,
+   "wallMs": 3611
+  },
+  {
+   "id": "C6",
+   "name": "Same signed withdraw_pq submitted 6x concurrently",
+   "purpose": "Captured vault-key signature replayed in parallel: nonce consumed exactly once",
+   "pass": true,
+   "ms": 19806,
+   "vault": "CBKOAAUN4ETHVOI2OKGFSAIRKEMTJEQKBI5ASRZYRLRS7CSJ5AJLMXHK",
+   "successes": 1,
+   "nonceBefore": 0,
+   "nonceAfter": 1,
+   "balanceXlm": 23,
+   "wallMs": 3122
+  },
+  {
+   "id": "C7",
+   "name": "PQ withdraw 8 vs matured hold execute 8, balance 10",
+   "purpose": "Owner escape hatch vs robber hold competing for the same money: one wins, conserved",
+   "pass": true,
+   "ms": 34723,
+   "vault": "CBALMFVMLSQ4GWEQR5L5B4VJTXRDEKS2AND5JVAOC6Y52W3OD2ZBHS3K",
+   "winner": "pq-withdraw",
+   "balanceXlm": 2,
+   "nonceBefore": 0,
+   "nonceAfter": 1
+  },
+  {
+   "id": "C8",
+   "name": "Lockdown racing 8 spends + 4 hold requests",
+   "purpose": "Duress lockdown landing mid-attack: after it lands, spend/request/execute all blocked",
+   "pass": false,
+   "ms": 40479,
+   "vault": "CANVJA3WLWW4ROSVNBNQ5EMRBUDDLMLLM7KVN3JIZYNA463MVVACI3D3",
+   "raceOutcomes": [
+    {
+     "label": "lockdown",
+     "status": "FAILED",
+     "error": "status FAILED",
+     "hash": "4744de5fefe7faaa13c27ac9b4c6485c5e79271048b506fa8be161a6b3c964e0"
+    },
+    {
+     "label": "spend-0",
+     "status": "SUCCESS",
+     "error": null,
+     "hash": "ab1514661a0139bb7de2e9fe319244917cd7886af94c72f0ac52f776b73fc19c"
+    },
+    {
+     "label": "spend-1",
+     "status": "SUCCESS",
+     "error": null,
+     "hash": "75603bf268628df0406a2fa7e47b2884af8891c93a08fe473142e8e6617fd102"
+    },
+    {
+     "label": "spend-2",
+     "status": "SUCCESS",
+     "error": null,
+     "hash": "6fb3aa503c135562e6b77e85a4996dfa0947a8b2513b7177133ee103bd54378b"
+    },
+    {
+     "label": "spend-3",
+     "status": "SUCCESS",
+     "error": null,
+     "hash": "b1ec0dfcf9c3717858fdf08b26a4afff750371f962209b7eff4a69b8915e1811"
+    },
+    {
+     "label": "spend-4",
+     "status": "SUCCESS",
+     "error": null,
+     "hash": "fd32b5460ce1092b01493df339021b48c5202ad1caa8f363722a983f60c1c022"
+    },
+    {
+     "label": "spend-5",
+     "status": "SUCCESS",
+     "error": null,
+     "hash": "c1f265047031ddf15ed8f0b208d5ad8a5ab4cc3700019c79af13ed32da0e1d63"
+    },
+    {
+     "label": "spend-6",
+     "status": "SUCCESS",
+     "error": null,
+     "hash": "faf8c38045b570e44a071a1261dd6703adb215e99a6e0b665c23889e1cd337f6"
+    },
+    {
+     "label": "spend-7",
+     "status": "SUCCESS",
+     "error": null,
+     "hash": "b1de786811e4012cb600e65ffdf38a58a6c8f6bfb4a38181d3845150e8ed9bac"
+    },
+    {
+     "label": "request-0",
+     "status": "FAILED",
+     "error": "status FAILED",
+     "hash": "6e1cd46c45822d6db0e070d5d725843a7fdf3200304a71daf2fe9bdfea26a5d9"
+    },
+    {
+     "label": "request-1",
+     "status": "SUCCESS",
+     "error": null,
+     "hash": "e737a1e2af1c8a90af8266798b1c92cca9172c60c150e88053c2973c1d407197"
+    },
+    {
+     "label": "request-2",
+     "status": "FAILED",
+     "error": "status FAILED",
+     "hash": "5c8d4322111c21b54ccb21694c9cdf9fe5d5189db41ff77d7ae3bf635896540e"
+    },
+    {
+     "label": "request-3",
+     "status": "FAILED",
+     "error": "status FAILED",
+     "hash": "0bb5c8283aa42a6e11f291866ae974850391dbf1bb215472d3d4f2c2dd9986bb"
+    }
+   ],
+   "spendsBeforeLockdown": 8,
+   "wallMs": 6301,
+   "diagnosis": "Lockdown tx 4744de5f FAILED on-chain: scecExceededLimit, operation byte-write resources 2732 > simulated 2632. Racing hold requests grew instance storage after the lockdown tx was simulated, invalidating its resource budget. A second racing request failed on footprint (Hold(2) outside simulated footprint). One earlier rerun had lockdown land first (0/8 spends); two of three runs lockdown failed. Mitigation in unpushed fix: sponsor re-simulates and retries on FAILED, client retries pre-armed lockdown submit 3x before clearing the arm."
+  },
+  {
+   "id": "C9",
+   "name": "10 holds created, guardian cancels all 10 concurrently",
+   "purpose": "Guardian response under load: every robbery hold stopped, latency measured",
+   "pass": true,
+   "ms": 74642,
+   "vault": "CB5RSP3DQZ7YSYLARSHKVBQUUI7CLLUTNQ5ZPBU63QGYFYANKFVLUELS",
+   "successes": 10,
+   "wallMs": 7520,
+   "latency": {
+    "n": 10,
+    "minMs": 2073,
+    "p50Ms": 7280,
+    "p95Ms": 7518,
+    "maxMs": 7518
+   },
+   "balanceXlm": 100
+  },
+  {
+   "id": "C10",
+   "name": "12 vaults onboard in parallel (deploy+init+deposit+hold+cancel)",
+   "purpose": "Many new users at once: full journey throughput, no cross-vault interference",
+   "pass": true,
+   "ms": 25982,
+   "vaults": [
+    "CA24Z2XW7CPF3H7NIA7GAORVN7UO3Q2AVOWXTZLGUKXDKZLWAFH6CEEH",
+    "CCDIC5LY7YGVOE2NTO7RXMJKFT6UKFK5GTIR3QZBWI5D4GX3COF5UY4K",
+    "CAADLGDFY63IUUVVDKZAITLD4Z74Y5VVD4JD6CPRFUB3FXXRK5GX3JDP",
+    "CBMHIVNKYIU27LHLX3YVJ4ABPPZKFLOCGIRPV23CLAZFGBNK4FSSHU4A",
+    "CDQZE5CWSI3E37YBFOIQBFK33QU7LAJKF7BIJXLXOS4ROUFR6UOHXG5A",
+    "CD562X5RKQOVBQ5XKVPGZH44JOH67DQEFEBPSEZGHGI5JBG4RLDHX7FD",
+    "CAWFRRU44YHSEYXKCDJM3D4J6BV647MOHT3EBP7TNIYB7LYL3IQLY4TM",
+    "CAF3MGJN4BSV35FCGRTM36VPRC6MKYEZAXKFEUVYZAMRWN5GLJTSEDKE",
+    "CBLWGAF6Q5PGCKYZ4E2CHGE2UQP7EMMSVQC2AKICBFHPADTY3ZT2JTGM",
+    "CATDIZGDGYDYBHTBXQLHHOOG2SZOYX2SK6VEWZK7LMDGGERTL7T33VX3",
+    "CBL3TE6H2T766KKAX37PLWYEEWQYOCZPHV5NGJQCS4BDR6TCKS7KBBBJ",
+    "CDUTYOB5LO3KPDVRQBXJFLMXFC4QHYNSTL45GFF2FWXL3EJJLFKSAPN3"
+   ],
+   "wallMs": 25981,
+   "journeyLatency": {
+    "n": 12,
+    "minMs": 24509,
+    "p50Ms": 25400,
+    "p95Ms": 25977,
+    "maxMs": 25977
+   },
+   "vaultsPerMinute": 27.7
+  },
+  {
+   "id": "C11",
+   "name": "Hold expiry: execute 2s early rejected, at unlock executes",
+   "purpose": "Timing boundary: no early release, prompt release after unlock_at",
+   "pass": true,
+   "ms": 33729,
+   "vault": "CBEEL7POKVEZ2NFJRF3XWAIRS3ER3TJ5UAXGHUEVWS2ESARSYBEL6E3K",
+   "earlyExecute": "rejected",
+   "unlockToExecutableMs": 2793,
+   "executeLatencyMs": 4814,
+   "balanceXlm": 15,
+   "note": "Executable 2.79s after unlock_at in this run (3.48s in an earlier run): ledger timestamp lag, not early release. Early execute rejected both runs."
+  },
+  {
+   "id": "C12",
+   "name": "Rescue: 3 pending holds cancel_pq sequentially, withdraw all",
+   "purpose": "Lost phone: vault key alone stops every hold and empties to a safe address",
+   "pass": true,
+   "ms": 50834,
+   "vault": "CCQDNGFGFYZ2K5CQPKCIJF3ZMLOEMW2TVUONAPLX7GQ2PZRUF4RDYEZA",
+   "holdsCancelled": 3,
+   "rescuedXlm": 40,
+   "rescueMs": 21050,
+   "finalNonce": 4
+  },
+  {
+   "id": "C13",
+   "name": "100 live /api/rpc simulateTransaction reads, concurrency 20",
+   "purpose": "Guardian watch view / app reads under load through the live proxy",
+   "pass": true,
+   "ms": 4952,
+   "ok": 100,
+   "rateLimited": 0,
+   "wallMs": 4874,
+   "latency": {
+    "n": 100,
+    "minMs": 108,
+    "p50Ms": 147,
+    "p95Ms": 4096,
+    "maxMs": 4175
+   }
+  },
+  {
+   "id": "C14",
+   "name": "Live sponsor: 7 concurrent sponsored deposits + drain probe + pre-armed lockdown",
+   "purpose": "Fee sponsor under concurrent legitimate load; duress lockdown fires with no prompt",
+   "pass": false,
+   "ms": 114803,
+   "vault": "CBUZ5MO5CGZBIIHB56W7LWRIVQ452J63LGH5MJOSWBXIH4CA5GZRSKXR",
+   "sponsoredOk": 1,
+   "rateLimited": 0,
+   "wallMs": 92607,
+   "latency": {
+    "n": 7,
+    "minMs": 7546,
+    "p50Ms": 92411,
+    "p95Ms": 92606,
+    "maxMs": 92606
+   },
+   "drainProbeStatus": 403,
+   "armedLockdownMs": 4250,
+   "waitedForRateWindow": false,
+   "balanceXlm": 10.1,
+   "depositOutcomes": [
+    {
+     "status": 502,
+     "ms": 92281,
+     "error": "Transaction b35c84d846b9082ddf6c0fafd1ca6e80d4f7f146492565f2022c4cfb4aba81f4 not confirmed in time"
+    },
+    {
+     "status": 502,
+     "ms": 92482,
+     "error": "Transaction 0b5da3302720f84d2d8402457c020c0b378015a5a02132d667fe9a94ffa3e754 not confirmed in time"
+    },
+    {
+     "status": 502,
+     "ms": 92606,
+     "error": "Transaction 318aa4769bfdf80640187c29de1f685f548eea3404e1d616b31074adca25e2e4 not confirmed in time"
+    },
+    {
+     "status": 502,
+     "ms": 92411,
+     "error": "Transaction 726de1a6f8a38553ebb71314e905618e3289aca39e2d1054f8ab8b4c0997605a not confirmed in time"
+    },
+    {
+     "status": 200,
+     "ms": 7546,
+     "error": null
+    },
+    {
+     "status": 502,
+     "ms": 92280,
+     "error": "Transaction 0b22d4bc42133e86ad8acfc5d7234dcf6cbb41c7410e9020bc756de8f8aea799 not confirmed in time"
+    },
+    {
+     "status": 502,
+     "ms": 92444,
+     "error": "Transaction dad768b5976ec5494106b02c78a7a2673236fa79a66bb445719a6bb04c61af2c not confirmed in time"
+    }
+   ],
+   "diagnosis": "Live sponsor is one account with no serialization/retry: 6/7 concurrent requests built on the same sequence, got TRY_AGAIN_LATER/txBadSeq, then polled never-landing hashes for ~92s and returned 502 not-confirmed. Pre-armed lockdown after the burst fired in 4.25s. Fix (unpushed): in-process queue + bounded retry on sequence contention and on FAILED (re-simulate). Local regression with fix: 7/7 deposits landed in 37.4s serialized, drain probe 403, pre-armed lockdown 4.6s.",
+   "localFixRerun": {
+    "pass": true,
+    "sponsoredOk": 7,
+    "wallMs": 37435,
+    "latency": {
+     "n": 7,
+     "minMs": 7385,
+     "p50Ms": 21287,
+     "p95Ms": 37433,
+     "maxMs": 37433
+    },
+    "drainProbeStatus": 403,
+    "armedLockdownMs": 4588,
+    "balanceXlm": 10.7
+   }
+  }
+ ],
+ "findings": [
+  "CRITICAL (live): sponsor concurrency collapse C14 1/7 -> queue+retry+dropped-tx detection+tx_bad_seq match; live rerun 7/7 in 42.1s, drain probe 403, armed lockdown 4.32s.",
+  "IMPORTANT: lockdown submission can fail under concurrent vault writes from stale simulation resources C8 -> sponsor FAILED-retry + client armed-retry deployed.",
+  "Contract invariants held in every race: limit, single-pay, nonce, money conservation."
+ ],
+ "liveRerunsAfterFix": [
+  {
+   "stage": "queue+retry deployed",
+   "sponsoredOk": 4,
+   "of": 7,
+   "wallMs": 100746,
+   "drainProbeStatus": 403,
+   "armedLockdownMs": 6259,
+   "note": "Cross-instance dropped txs polled full 90s; added dropped-tx detection (sponsor sequence past ours + hash not found -> retry)."
+  },
+  {
+   "stage": "dropped-tx detection deployed",
+   "sponsoredOk": 6,
+   "of": 7,
+   "wallMs": 38432,
+   "drainProbeStatus": 403,
+   "armedLockdownMs": 4441,
+   "note": "Remaining failure tx_bad_seq did not match retry regex; fixed."
+  },
+  {
+   "stage": "tx_bad_seq retry deployed",
+   "sponsoredOk": 7,
+   "of": 7,
+   "wallMs": 42082,
+   "latency": {
+    "n": 7,
+    "minMs": 5957,
+    "p50Ms": 22591,
+    "p95Ms": 42081,
+    "maxMs": 42081
+   },
+   "drainProbeStatus": 403,
+   "armedLockdownMs": 4320,
+   "vault": "CA45IEUOOKCWSTELMEZGHU73YNZQUWQX5ITU43H26AUWW2URMSRTZGZV",
+   "pass": true
+  }
+ ]
 }

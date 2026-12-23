@@ -456,7 +456,15 @@ Findings, honestly:
    a fresh account read and re-simulation on sequence contention.
    Local regression after the fix: 7/7 deposits landed in 37.4 s
    serialized, drain probe still 403, pre-armed lockdown fired in
-   4.6 s. Serialized means a burst queues at roughly one transaction
+   4.6 s. The live rerun then taught the next lesson: serverless
+   instances each hold their own queue, so cross-instance contention
+   still dropped transactions that polled the full 90 s, 4/7 live.
+   The sponsor now also detects a dropped envelope, sponsor sequence
+   moved past ours while our hash stays not-found, and retries with a
+   fresh sequence, 6/7 live; the last failure was `tx_bad_seq` not
+   matching the retry pattern, fixed, and the final live rerun landed
+   **7/7 in 42.1 s**, drain probe 403, pre-armed lockdown 4.32 s.
+   Serialized means a burst queues at roughly one transaction
    per ledger instead of failing; that is the honest throughput of a
    single sponsor account, and a production deployment would shard
    sponsors or use a relayer.
