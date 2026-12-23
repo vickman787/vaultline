@@ -154,7 +154,7 @@ async function submitSponsoredOnce(funcB64: string, authB64: string[]) {
   const auth = authB64.map((a) => xdr.SorobanAuthorizationEntry.fromXdr(a, 'base64'));
   const sponsorMayDeploy = await checkPolicy(func, sponsor);
   assertNoSponsorAuth(auth, sponsor, sponsorMayDeploy);
-  for (let attempt = 0; attempt < 6; attempt++) {
+  for (let attempt = 0; attempt < 10; attempt++) {
     const account = await serverRpc.getAccount(sponsor);
     const tx = new TransactionBuilder(account, { fee: BASE_FEE, networkPassphrase: NETWORK_PASSPHRASE })
       .addOperation(Operation.invokeHostFunction({ func, auth }))
@@ -173,8 +173,8 @@ async function submitSponsoredOnce(funcB64: string, authB64: string[]) {
     const sent = await serverRpc.sendTransaction(prepared);
     if (sent.status === 'ERROR' || sent.status === 'TRY_AGAIN_LATER') {
       const detail = sent.status === 'ERROR' ? JSON.stringify(sent.errorResult) : 'TRY_AGAIN_LATER';
-      if (/txBadSeq|TRY_AGAIN_LATER/.test(detail) && attempt < 5) {
-        await new Promise((r) => setTimeout(r, 1200 * (attempt + 1)));
+      if (/txBadSeq|TRY_AGAIN_LATER/.test(detail) && attempt < 9) {
+        await new Promise((r) => setTimeout(r, 1000 * (attempt + 1) + Math.random() * 2000));
         continue;
       }
       throw new Error(`send failed: ${detail}`);
@@ -193,13 +193,25 @@ async function submitSponsoredOnce(funcB64: string, authB64: string[]) {
         // on success, so re-simulating and resubmitting is safe; a call
         // that now genuinely fails (e.g. over limit) fails simulation on
         // the next attempt and surfaces that error instead.
-        if (attempt < 5) { retryAfterFailure = true; break; }
+        if (attempt < 9) { retryAfterFailure = true; break; }
         throw new Error(`Transaction ${sent.hash} failed on-chain`);
+      }
+      // Cross-instance contention can accept a transaction as PENDING and
+      // then drop it for txBadSeq once a sibling instance lands first
+      // (live C14 rerun: 4/7, three hashes polled the full 90s). If the
+      // sponsor sequence has moved past ours and our hash is still not
+      // found, this envelope can never land: stop polling and retry with
+      // a fresh sequence instead of timing out.
+      if (got.status === 'NOT_FOUND' && i >= 7 && i % 3 === 1 && attempt < 9) {
+        const now = await serverRpc.getAccount(sponsor).catch(() => null);
+        if (now && BigInt(now.sequenceNumber()) > BigInt(prepared.sequence)) {
+          retryAfterFailure = true; break;
+        }
       }
       await new Promise((r) => setTimeout(r, 2000));
     }
     if (retryAfterFailure) {
-      await new Promise((r) => setTimeout(r, 1200 * (attempt + 1)));
+      await new Promise((r) => setTimeout(r, 1000 * (attempt + 1) + Math.random() * 2000));
       continue;
     }
     throw new Error(`Transaction ${sent.hash} not confirmed in time`);
