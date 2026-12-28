@@ -57,7 +57,7 @@ const state = await page.evaluate(() => JSON.parse(localStorage.getItem('vaultli
 console.log('owner', state.owner, 'vault', state.vaultId);
 await page.click('text=Open Vaultline');
 await page.waitForTimeout(3000);
-await page.click('text=Add money');
+await page.getByRole('button', { name: /\+ Add money$/ }).click();
 await waitText(/Added 5,000 XLM/i);
 step('deposit done');
 // under-limit spend 10 XLM to sponsor-ish recipient (demo vault owner addr)
