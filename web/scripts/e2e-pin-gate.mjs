@@ -21,9 +21,16 @@ function findChrome() {
   }
   throw new Error('Chromium not found; set CHROME_PATH');
 }
+// Localhost runs must bypass the VM egress proxy; live-site runs need it.
+const local = /127\.0\.0\.1|localhost/.test(BASE);
 const env = { ...process.env };
-for (const k of Object.keys(env)) if (/proxy/i.test(k)) delete env[k];
-const browser = await chromium.launch({ executablePath: findChrome(), args: ['--no-sandbox', '--no-proxy-server'], env });
+const proxy = env.HTTPS_PROXY || env.https_proxy || env.ALL_PROXY || env.all_proxy;
+if (local) for (const k of Object.keys(env)) if (/proxy/i.test(k)) delete env[k];
+const browser = await chromium.launch({
+  executablePath: findChrome(),
+  args: ['--no-sandbox', ...(local ? ['--no-proxy-server'] : proxy ? [`--proxy-server=${proxy}`] : [])],
+  env,
+});
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
 const step = (s) => console.log('—', s);
 const assert = (c, m) => { if (!c) throw new Error('ASSERT: ' + m); console.log('ok:', m); };
@@ -51,6 +58,9 @@ await page.fill('#duress', '9999');
 await page.click('button:has-text("Save PINs")');
 await waitText(page, /PINs saved on this device/);
 step('PINs saved, decoy created + funded');
+const pinState = await page.evaluate(() => JSON.parse(localStorage.getItem('vaultline:v1')));
+assert(pinState.pin.algo === 'pbkdf2-sha256' && pinState.pin.iterations >= 210000
+  && pinState.duressPin.algo === 'pbkdf2-sha256', 'PINs stored as PBKDF2 slow hashes');
 const state = await page.evaluate(() => JSON.parse(localStorage.getItem('vaultline:v1')));
 console.log('decoy', state.decoy.address);
 // Seed a real vault ID on this device (the demo vault stands in for the
@@ -84,6 +94,15 @@ await p2.waitForURL(/\/app\/lock/, { timeout: 30000 });
 assert(decodeURIComponent(p2.url()).includes('next=/app'), 'fresh tab /app redirects to lock with next');
 await waitText(p2, /Enter your PIN/);
 await p2.screenshot({ path: join(OUT, 'app-lock.png') });
+// Wrong PINs throttle: 3 free, 4th starts a persisted 5s lockout.
+for (let i = 0; i < 4; i++) {
+  await unlock(p2, '0000');
+  await waitText(p2, /Wrong PIN/);
+  await p2.waitForTimeout(300);
+}
+await waitText(p2, /Try again in 5 seconds|Wait \ds/);
+assert(true, 'wrong PIN attempts are throttled with a lockout');
+await p2.waitForTimeout(5600);
 await unlock(p2, '1234');
 await p2.waitForURL((u) => u.pathname === '/app', { timeout: 30000 });
 assert(true, 'real PIN opens Home');
@@ -206,6 +225,27 @@ for (let i = 0; i < 20 && lockdownUntil === 0n; i++) {
 console.log('lockdown_until', String(lockdownUntil), 'now', Math.floor(Date.now() / 1000));
 assert(lockdownUntil > BigInt(Math.floor(Date.now() / 1000)),
   'duress PIN sets lockdown_until in the future on chain');
+
+// 9. Legacy PIN migration: single-SHA-256 record verifies once, then
+// is rewritten as PBKDF2 on successful unlock, no PIN reset needed.
+const { createHash, randomBytes } = await import('node:crypto');
+const legacySalt = randomBytes(16);
+const legacyHash = createHash('sha256').update(legacySalt).update('4321').digest('hex');
+const ctx4 = await browser.newContext({ viewport: { width: 390, height: 844 } });
+const p8 = await ctx4.newPage();
+await p8.goto(BASE + '/app/guardian');
+await p8.evaluate(({ salt, hash }) => {
+  localStorage.setItem('vaultline:v1', JSON.stringify({
+    name: 'Legacy', guardianVaults: [], looksFine: {}, pin: { salt, hash },
+  }));
+}, { salt: legacySalt.toString('hex'), hash: legacyHash });
+await p8.goto(BASE + '/app');
+await p8.waitForURL(/\/app\/lock/, { timeout: 30000 });
+await unlock(p8, '4321');
+await p8.waitForURL((u) => u.pathname === '/app', { timeout: 30000 });
+const migrated = await p8.evaluate(() => JSON.parse(localStorage.getItem('vaultline:v1')).pin);
+assert(migrated.algo === 'pbkdf2-sha256' && migrated.iterations >= 210000,
+  'legacy PIN hash migrated to PBKDF2 on unlock');
 
 await browser.close();
 console.log('E2E PIN GATE: ALL PASS');

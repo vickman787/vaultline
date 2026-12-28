@@ -85,6 +85,7 @@ recorded transaction fee fields; Horizon `fee_charged` can be lower.
 | On-chain checks by `scripts/verify.mjs`, no keys | **43 passed, 0 failed** (2026-12-18) |
 | 50-scenario adversarial run | **50/50 passed** after one fix (2026-12-21), sponsor/API 10, contract 12, PQ tampering 11, journey 7, parsing/source 10; see feedback section |
 | Purpose stress test, races and concurrency | **12/14 cases passed live** (2026-12-23), 207 transactions, 12.78 XLM fees, submit-to-final p50 **4.84 s** / p95 **8.05 s**; contract invariants held in every race, two submission-path bugs found and fixed, see feedback section |
+| Security regression, defensive | **41/43, then 43/43 after fixes** (2026-12-28); invalid-auth sponsor request went from **10 sponsor transactions / 101.3 s** to **1 transaction / 7.1 s**, PIN guessing from ~**396,825/sec** single-SHA-256 to ~**19/sec** PBKDF2 on the test machine; see feedback section |
 | CI | contracts and web jobs green on every push, badge above |
 | Demo video | **2:31**, 1920×1080, narrated, real testnet transactions, virtual-authenticator passkeys disclosed, [watch on YouTube](https://youtu.be/OBKGszrm-IY) |
 
@@ -140,8 +141,9 @@ Full version with limits: [`docs/threat-model.md`](docs/threat-model.md).
 | `scripts/stress-100.mjs` | 100-wallet scenario harness |
 | `scripts/scenarios-50.mjs` | 50-scenario adversarial feedback harness (2026-12-21) |
 | `scripts/stress-purpose.mjs` | Purpose stress harness, concurrency and races (2026-12-23) |
+| `scripts/security-regression.mjs` | Defensive security regression harness (2026-12-28) |
 | `scripts/demo.mjs`, `scripts/spike.mjs` | Testnet demo and spike runners |
-| `deployments/` | `testnet.json`, `passkey-hello.json`, `stress-100.json`, `scenarios-50.json`, `stress-purpose.json`, every contract ID and hash |
+| `deployments/` | `testnet.json`, `passkey-hello.json`, `stress-100.json`, `scenarios-50.json`, `stress-purpose.json`, `security-regression.json`, every contract ID and hash |
 | `test-vectors/pq_msg.json` | PQ signed-message format pinned for Rust and JS |
 | `docs/threat-model.md` | Scenarios, defences, proofs, limits |
 | `docs/passkey-decision.md` | Why smart-account-kit, and what was proven how |
@@ -500,6 +502,61 @@ Findings, honestly:
    queue in finding 1 is the part that had to be fixed so those
    seconds never become a silent 92-second failure.
 
+## Security regression feedback (2026-12-28)
+
+A defensive regression run against Vaultline's own synthetic testnet
+vault and live sponsor endpoint: daily-limit boundaries, hold timing,
+guardian cancel-only, vault-key-only settings, PQ binding and replay,
+lockdown behaviour, sponsor policy, PIN gate, duress confinement and
+rescue prefill. Reproduce with `node scripts/security-regression.mjs`;
+full expected-versus-actual records are in
+`deployments/security-regression.json`. Synthetic testnet accounts
+only, no real funds.
+
+**First run: 41/43 passed. The contract protections held everywhere.
+Both findings were around the contract, both are fixed, and the rerun
+passed 43/43.**
+
+1. **High: invalid authorization was retried at sponsor expense,
+   fixed.** Simulation does not verify signatures, so a vault spend
+   with no valid owner signature simulated cleanly, landed FAILED, and
+   the sponsor's FAILED-retry loop resubmitted it 10 times: 10 sponsor
+   transactions, 0.011164 XLM in fees, and the serialized sponsor
+   queue occupied for 101.3 seconds, delaying legitimate actions
+   including a possible duress lockdown. The sponsor now classifies
+   FAILED diagnostic events: only footprint/resource-budget failures
+   (the concurrent-write class from the purpose stress test) are
+   retried, capped at 2 retries with re-simulation; authorization,
+   contract and unknown failures surface immediately. Live rerun: the
+   same invalid-auth request consumed exactly **1 sponsor transaction
+   and returned in 7.1 seconds**. Legitimate load still works: 7
+   concurrent sponsored deposits landed **7/7 in 41.5 seconds**,
+   drain probe still 403, pre-armed lockdown fired in **4.29
+   seconds** and locked the vault.
+2. **Medium: PIN hashes were fast and attempts unthrottled, fixed.**
+   PINs were salted single-round SHA-256 with no lockout, measured at
+   roughly 396,825 candidates per second on the test machine, so an
+   extracted `localStorage` would reveal which PIN was real and which
+   was duress almost instantly. New PIN records use
+   PBKDF2-HMAC-SHA-256 at 210,000 iterations, measured at roughly
+   **19 candidates per second** on the same machine, and wrong
+   attempts now trigger a persisted progressive lockout: 3 free, then
+   5 seconds doubling to a 5-minute cap, reset on success. Existing
+   devices migrate automatically: a legacy hash verifies once and is
+   rewritten as PBKDF2 on successful unlock, no PIN reset needed, and
+   the correct duress PIN still opens the decoy with no added delay
+   beyond the KDF check. The PIN-gate e2e now asserts PBKDF2 storage,
+   the wrong-PIN lockout, legacy migration, duress confinement and
+   the on-chain lockdown, all passing.
+
+Honest limits remain: a 4-digit PIN is still a small space, PBKDF2
+slows offline guessing by about four orders of magnitude rather than
+making it impossible, and the lockout lives in device storage an
+attacker with full device control could clear. The PIN layer protects
+the decoy distinction; vault funds remain protected by the passkey
+daily limit and the off-phone ML-DSA vault key.
+
+
 ## Run it
 
 Prerequisites: Rust with the `wasm32v1-none` target, `stellar` CLI
@@ -694,7 +751,8 @@ A pre-submission review found and fixed, each with its own commit: the sponsor e
   the daily limit.
 - The duress PIN is a mitigation, not a guarantee: a determined
   attacker who knows the app could suspect a decoy. PINs are stored as
-  salted hashes on the device only. The silent lockdown is pre-signed in
+  PBKDF2 slow hashes on the device only, with a persisted
+  progressive lockout after wrong attempts. The silent lockdown is pre-signed in
   Settings (above), so no passkey prompt appears at duress time. The decoy shows a real small
   testnet balance, no vault and no guardians.
 - Private receive via ML-KEM stealth addresses is a stretch goal and

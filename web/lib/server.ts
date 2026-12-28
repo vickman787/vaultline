@@ -147,6 +147,29 @@ export function submitSponsored(funcB64: string, authB64: string[]) {
   return run;
 }
 
+// A FAILED inclusion is only worth retrying when re-simulation can
+// plausibly change the outcome: footprint/resource budget invalidated
+// by concurrent writes (stress-purpose C8, scecExceededLimit). Auth and
+// contract failures are permanent for this envelope: simulation does
+// not verify signatures, so an invalid-auth call simulates clean,
+// lands FAILED, and retrying it only amplifies sponsor fees and blocks
+// the serialized queue (security regression R38, 2026-12-28: one
+// request consumed 10 sponsor transactions and 101s). Unknown FAILED
+// results are not retried either; sequence/drop contention above is
+// the retryable path because those envelopes never landed.
+const MAX_FAILED_RETRIES = 2;
+function failedRetryable(got: rpc.Api.GetFailedTransactionResponse): boolean {
+  let detail = '';
+  try {
+    detail = JSON.stringify(rpc.inspectDiagnosticEvents(got), (_k, v) =>
+      typeof v === 'bigint' ? v.toString() : v);
+  } catch { detail = ''; }
+  if (/auth|unauthori[sz]ed|signature|require_auth|Error\(Contract|InvalidInput|Crypto/i.test(detail)) {
+    return false;
+  }
+  return /scecExceededLimit|ExceededLimit|resource|footprint|write bytes|read bytes|instruction|budget|archived/i.test(detail);
+}
+
 async function submitSponsoredOnce(funcB64: string, authB64: string[]) {
   const sponsorKp = getSponsor();
   const sponsor = sponsorKp.publicKey();
@@ -154,6 +177,7 @@ async function submitSponsoredOnce(funcB64: string, authB64: string[]) {
   const auth = authB64.map((a) => xdr.SorobanAuthorizationEntry.fromXdr(a, 'base64'));
   const sponsorMayDeploy = await checkPolicy(func, sponsor);
   assertNoSponsorAuth(auth, sponsor, sponsorMayDeploy);
+  let failedRetries = 0;
   for (let attempt = 0; attempt < 10; attempt++) {
     const account = await serverRpc.getAccount(sponsor);
     const tx = new TransactionBuilder(account, { fee: BASE_FEE, networkPassphrase: NETWORK_PASSPHRASE })
@@ -189,11 +213,15 @@ async function submitSponsoredOnce(funcB64: string, authB64: string[]) {
         // Concurrent vault writes can invalidate the simulated footprint /
         // resource budget between simulation and inclusion (stress-purpose
         // C8: lockdown write bytes 2732 > simulated 2632 after racing
-        // requests grew instance storage). Auth nonces are only consumed
-        // on success, so re-simulating and resubmitting is safe; a call
-        // that now genuinely fails (e.g. over limit) fails simulation on
-        // the next attempt and surfaces that error instead.
-        if (attempt < 9) { retryAfterFailure = true; break; }
+        // requests grew instance storage). Only that class is retried,
+        // capped at MAX_FAILED_RETRIES, with re-simulation; auth nonces
+        // are only consumed on success, so it stays safe. Permanent
+        // failures (invalid auth, contract errors) surface immediately
+        // after exactly one landed transaction.
+        if (failedRetries < MAX_FAILED_RETRIES && failedRetryable(got)) {
+          failedRetries++;
+          retryAfterFailure = true; break;
+        }
         throw new Error(`Transaction ${sent.hash} failed on-chain`);
       }
       // Cross-instance contention can accept a transaction as PENDING and

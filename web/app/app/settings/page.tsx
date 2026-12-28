@@ -145,7 +145,7 @@ export default function Settings() {
       try { armNote = await armLockdown() ? ' Silent lockdown armed: the duress PIN locks your vault with no fingerprint prompt.' : ''; }
       catch { armNote = ' Silent lockdown could not be armed just now; use the Arm button below before relying on the duress PIN.'; }
     }
-    setMsg('PINs saved on this device (salted hashes only). Vaultline will now ask for your PIN when it opens.' + armNote);
+    setMsg('PINs saved on this device (slow salted hashes only). Vaultline will now ask for your PIN when it opens.' + armNote);
     setPin(''); setDuress('');
   }
   async function endLockdown() {

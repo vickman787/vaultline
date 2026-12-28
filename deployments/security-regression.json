@@ -1,0 +1,472 @@
+{
+  "suite": "security-regression",
+  "network": "stellar-testnet",
+  "site": "https://vaultline.verdiktlabs.site",
+  "startedAt": "2026-12-28T12:25:48.751Z",
+  "finishedAt": "2026-12-28T12:28:27.811Z",
+  "wallMs": 159060,
+  "syntheticVault": "CA2PZIRZ2KAWQAA3NRGXCK4DKLDDGFY7GIWLUU4M7HRQ6AFEL7UR2GKD",
+  "deployTx": "e4ecc8e4e1e5701ceeab4196c309a2f940d91ef2588e881bd458209add5d2275",
+  "owner": "GBGHUDTHHSL36ESXT74L5G5PO2JY2AQ7SBWDU6KGVN4RU275MO5KAFNL",
+  "guardian": "GD2A7PBVYNHU2RIM52H7CFRXGLHRYQZGJP7GNKG7NJCZSAIVZQ2IR3BI",
+  "summary": {
+    "total": 43,
+    "passed": 43,
+    "failed": 0
+  },
+  "findings": [],
+  "results": [
+    {
+      "id": "R01",
+      "category": "daily-limit",
+      "name": "Spend within daily limit succeeds",
+      "expected": "1.5 XLM spend lands",
+      "actual": "spend landed",
+      "pass": true,
+      "ms": 4591,
+      "evidence": {
+        "tx": "189be62ffbfc8112363270fbe8255bedf06c91838ab91f1c9370e654b945ada7"
+      }
+    },
+    {
+      "id": "R02",
+      "category": "daily-limit",
+      "name": "Spend crossing daily limit rejected",
+      "expected": "0.6 XLM after 1.5 of 2.0 rejected",
+      "actual": "rejected in simulation: HostError: Error(Contract, #4)",
+      "pass": true,
+      "ms": 175
+    },
+    {
+      "id": "R03",
+      "category": "guardian",
+      "name": "Guardian cannot spend",
+      "expected": "owner auth required, tx fails",
+      "actual": "submitted tx FAILED on chain, no state change expected",
+      "pass": true,
+      "ms": 4650,
+      "evidence": {
+        "tx": "176ee00fa6b6285c3787ce53eedd68fd9753249bf62c160dd55de8a7c7e3545e",
+        "ledger": 6487426
+      }
+    },
+    {
+      "id": "R04",
+      "category": "daily-limit",
+      "name": "Spend exactly to limit succeeds",
+      "expected": "0.5 XLM lands, spent_today = 2 XLM",
+      "actual": "spent_today=20000000 stroops",
+      "pass": true,
+      "ms": 4691,
+      "evidence": {
+        "tx": "013c55c0d3290e8653fd80aa02b8f62a3d446b253f31257be2cd7b4a434db19e"
+      }
+    },
+    {
+      "id": "R05",
+      "category": "daily-limit",
+      "name": "One stroop over limit rejected",
+      "expected": "rejected",
+      "actual": "rejected in simulation: HostError: Error(Contract, #4)",
+      "pass": true,
+      "ms": 204
+    },
+    {
+      "id": "R06",
+      "category": "hold",
+      "name": "Over-limit request creates pending hold",
+      "expected": "10 XLM hold pending",
+      "actual": "hold 0 pending until 1798460831",
+      "pass": true,
+      "ms": 10981,
+      "evidence": {
+        "tx": "a7240b0b4e1f9d521a78abde5027fc6e22f61cc1827e151746c85c77b70eab73"
+      }
+    },
+    {
+      "id": "R07",
+      "category": "hold",
+      "name": "Hold cannot execute early",
+      "expected": "execute before unlock rejected",
+      "actual": "rejected in simulation: HostError: Error(Contract, #8)",
+      "pass": true,
+      "ms": 174
+    },
+    {
+      "id": "R08",
+      "category": "guardian",
+      "name": "Stranger cannot cancel hold",
+      "expected": "rejected NotOwnerOrGuardian",
+      "actual": "rejected in simulation: HostError: Error(Contract, #9)",
+      "pass": true,
+      "ms": 204
+    },
+    {
+      "id": "R09",
+      "category": "guardian",
+      "name": "Guardian cannot request hold",
+      "expected": "owner auth required, tx fails",
+      "actual": "submitted tx FAILED on chain, no state change expected",
+      "pass": true,
+      "ms": 2565,
+      "evidence": {
+        "tx": "3d531c946efd32faa248b4a2a259e1e75d3b4122e76a473a6f8fbb1f56333d46",
+        "ledger": 6487430
+      }
+    },
+    {
+      "id": "R10",
+      "category": "guardian",
+      "name": "Guardian cannot lockdown",
+      "expected": "owner auth required, tx fails",
+      "actual": "submitted tx FAILED on chain, no state change expected",
+      "pass": true,
+      "ms": 6666,
+      "evidence": {
+        "tx": "004a485dd5d4a82adc3af5488463e16a22829b5a73d8e624f412eb4d8b6595d3",
+        "ledger": 6487431
+      }
+    },
+    {
+      "id": "R11",
+      "category": "settings-pq",
+      "name": "Guardian cannot change guardian set with garbage PQ sig",
+      "expected": "rejected",
+      "actual": "rejected in simulation: HostError: Error(Crypto, InvalidInput)",
+      "pass": true,
+      "ms": 356
+    },
+    {
+      "id": "R12",
+      "category": "settings-pq",
+      "name": "Owner phone alone cannot raise daily limit (garbage PQ sig)",
+      "expected": "rejected, limit unchanged",
+      "actual": "rejected, limit still 20000000",
+      "pass": true,
+      "ms": 712
+    },
+    {
+      "id": "R13",
+      "category": "settings-pq",
+      "name": "Owner phone alone cannot rotate PQ key (garbage sig)",
+      "expected": "rejected",
+      "actual": "rejected in simulation: HostError: Error(Crypto, InvalidInput)",
+      "pass": true,
+      "ms": 401
+    },
+    {
+      "id": "R14",
+      "category": "pq-binding",
+      "name": "PQ sig for other recipient rejected",
+      "expected": "rejected",
+      "actual": "rejected in simulation: HostError: Error(Crypto, InvalidInput)",
+      "pass": true,
+      "ms": 379
+    },
+    {
+      "id": "R15",
+      "category": "pq-binding",
+      "name": "PQ sig for other amount rejected",
+      "expected": "rejected",
+      "actual": "rejected in simulation: HostError: Error(Crypto, InvalidInput)",
+      "pass": true,
+      "ms": 368
+    },
+    {
+      "id": "R16",
+      "category": "pq-binding",
+      "name": "PQ sig bound to other vault rejected",
+      "expected": "rejected",
+      "actual": "rejected in simulation: HostError: Error(Crypto, InvalidInput)",
+      "pass": true,
+      "ms": 368
+    },
+    {
+      "id": "R17",
+      "category": "pq-binding",
+      "name": "PQ future nonce rejected",
+      "expected": "rejected",
+      "actual": "rejected in simulation: HostError: Error(Contract, #10)",
+      "pass": true,
+      "ms": 374
+    },
+    {
+      "id": "R18",
+      "category": "pq-binding",
+      "name": "Valid PQ withdraw succeeds once",
+      "expected": "1 XLM lands, nonce increments",
+      "actual": "nonce 0 -> 1",
+      "pass": true,
+      "ms": 7058,
+      "evidence": {
+        "tx": "51947d1b8a4f9a7569d436adfb15528d35c69ff9de76ff3a31733bdf1542918d"
+      }
+    },
+    {
+      "id": "R19",
+      "category": "pq-binding",
+      "name": "Replay of consumed PQ sig rejected",
+      "expected": "rejected",
+      "actual": "rejected in simulation: HostError: Error(Contract, #10)",
+      "pass": true,
+      "ms": 178
+    },
+    {
+      "id": "R20",
+      "category": "guardian",
+      "name": "Guardian can cancel pending hold",
+      "expected": "cancel lands, hold cancelled, funds stay",
+      "actual": "hold cancelled, balance unchanged 470000000",
+      "pass": true,
+      "ms": 5104,
+      "evidence": {
+        "tx": "926b9c244e5d23b15ef3a9fc92ceda91818e235f870757eb91c3622343c38c2c"
+      }
+    },
+    {
+      "id": "R21",
+      "category": "hold",
+      "name": "Cancelled hold cannot execute",
+      "expected": "rejected HoldNotPending",
+      "actual": "rejected in simulation: HostError: Error(Contract, #7)",
+      "pass": true,
+      "ms": 177
+    },
+    {
+      "id": "R22",
+      "category": "lockdown",
+      "name": "Second hold created before lockdown",
+      "expected": "pending",
+      "actual": "hold 1 pending",
+      "pass": true,
+      "ms": 4521,
+      "evidence": {
+        "tx": "c77351bd3f79f06974f9fdce9777230d0fcb18a3e43cc8d184f795aa668cd265"
+      }
+    },
+    {
+      "id": "R23",
+      "category": "lockdown",
+      "name": "Owner lockdown lands",
+      "expected": "lockdown_until in future",
+      "actual": "lockdown_until=1798464441",
+      "pass": true,
+      "ms": 4678,
+      "evidence": {
+        "tx": "2c03890f70210309739f76c223fef3a124bf56a36dfb07cb50c7670a54d86347"
+      }
+    },
+    {
+      "id": "R24",
+      "category": "lockdown",
+      "name": "Spend blocked during lockdown",
+      "expected": "rejected LockedDown (limit also full; either rejection is safe)",
+      "actual": "rejected in simulation: HostError: Error(Contract, #5)",
+      "pass": true,
+      "ms": 192
+    },
+    {
+      "id": "R25",
+      "category": "lockdown",
+      "name": "New hold request blocked during lockdown",
+      "expected": "rejected LockedDown",
+      "actual": "rejected in simulation: HostError: Error(Contract, #5)",
+      "pass": true,
+      "ms": 176
+    },
+    {
+      "id": "R26",
+      "category": "lockdown",
+      "name": "Matured hold cannot execute during lockdown",
+      "expected": "wait past unlock, execute rejected",
+      "actual": "rejected in simulation: HostError: Error(Contract, #5)",
+      "pass": true,
+      "ms": 23135
+    },
+    {
+      "id": "R27",
+      "category": "lockdown",
+      "name": "PQ withdraw still works during lockdown (escape hatch)",
+      "expected": "1 XLM lands",
+      "actual": "landed during lockdown",
+      "pass": true,
+      "ms": 6919,
+      "evidence": {
+        "tx": "c66ad9bfaf47bcb48583f58e6a7fad6000c2ea62ab4534bc46ca26251b350b0b"
+      }
+    },
+    {
+      "id": "R28",
+      "category": "lockdown",
+      "name": "Garbage PQ sig cannot end lockdown",
+      "expected": "rejected",
+      "actual": "rejected in simulation: HostError: Error(Crypto, InvalidInput)",
+      "pass": true,
+      "ms": 381
+    },
+    {
+      "id": "R29",
+      "category": "lockdown",
+      "name": "Valid PQ sig ends lockdown",
+      "expected": "lockdown_until = 0",
+      "actual": "lockdown ended",
+      "pass": true,
+      "ms": 4996,
+      "evidence": {
+        "tx": "58acafe32fd79456ca08b3f9e008133f2d78e2e39b2cc3678252aa6ffd9f8b22"
+      }
+    },
+    {
+      "id": "R30",
+      "category": "guardian",
+      "name": "Guardian cancels second hold after lockdown lifted",
+      "expected": "cancel lands",
+      "actual": "cancelled",
+      "pass": true,
+      "ms": 4562,
+      "evidence": {
+        "tx": "f3189b8d6cc6f83d2ffc65d340c413627c8e4b3467e7cb3d74acce773f43c71b"
+      }
+    },
+    {
+      "id": "R31",
+      "category": "settings-pq",
+      "name": "Valid PQ sig raises daily limit",
+      "expected": "limit 2 -> 3 XLM",
+      "actual": "limit=30000000",
+      "pass": true,
+      "ms": 4953,
+      "evidence": {
+        "tx": "f63fad5b116a6eba67c460ddc462d55b1c3f84571a9e3ef7ed011897a7b56006"
+      }
+    },
+    {
+      "id": "R32",
+      "category": "settings-pq",
+      "name": "Set-guardians sig cannot install different set (extra-hash binding)",
+      "expected": "rejected",
+      "actual": "rejected in simulation: HostError: Error(Crypto, InvalidInput)",
+      "pass": true,
+      "ms": 373
+    },
+    {
+      "id": "R33",
+      "category": "settings-pq",
+      "name": "Valid PQ sig rotates vault key; old key then rejected",
+      "expected": "rotate lands, old-key withdraw rejected, new-key works",
+      "actual": "old key rejected, new key landed",
+      "pass": true,
+      "ms": 9729,
+      "evidence": {
+        "rotateTx": "7d77c0fe186fdbe2571e1ba4bc5e651adccaea7b193d7378fb5c819e8567e297",
+        "withdrawTx": "7bbde683f56fa0d298b0e47be29e455feef228484fc86c1d62d2793eb97d7953"
+      }
+    },
+    {
+      "id": "R34",
+      "category": "sponsor",
+      "name": "Sponsor SAC transfer out of sponsor rejected",
+      "expected": "403 sponsor cannot send funds",
+      "actual": "403 The sponsor cannot send funds",
+      "pass": true,
+      "ms": 188
+    },
+    {
+      "id": "R35",
+      "category": "sponsor",
+      "name": "Sponsor invoke of non-vault contract rejected",
+      "expected": "403 only vault contracts",
+      "actual": "403 Only Vaultline vault contracts are sponsored",
+      "pass": true,
+      "ms": 156
+    },
+    {
+      "id": "R36",
+      "category": "sponsor",
+      "name": "Sponsor deposit-from-sponsor into vault rejected (source auth)",
+      "expected": "403, sponsor funds cannot be pulled into a vault call",
+      "actual": "403 Request would spend the sponsor’s authority",
+      "pass": true,
+      "ms": 239
+    },
+    {
+      "id": "R37",
+      "category": "sponsor",
+      "name": "RPC proxy refuses sendTransaction relay",
+      "expected": "400 method not allowed",
+      "actual": "400 method not allowed",
+      "pass": true,
+      "ms": 94
+    },
+    {
+      "id": "R38",
+      "category": "sponsor",
+      "name": "Invalid-auth vault spend is not retried repeatedly at sponsor expense",
+      "expected": "single rejection, no retry amplification",
+      "actual": "rejected after 1 sponsor tx",
+      "pass": true,
+      "ms": 7864,
+      "evidence": {
+        "http": 502,
+        "error": "Transaction ff5b14416d3e97f9d12ff8ce569c601514edff7772f64bbd28e1e8d6b3aecffa failed on-chain",
+        "sponsorSeqDelta": 1,
+        "sponsorBalanceBefore": "175666.9416743",
+        "sponsorBalanceAfter": "175666.9405579",
+        "wallMs": 7063
+      }
+    },
+    {
+      "id": "R39",
+      "category": "pin-gate",
+      "name": "Duress session confined to decoy routes in layout gate",
+      "expected": "non-decoy path redirects to /app/decoy",
+      "actual": "layout gate redirects duress tab to decoy",
+      "pass": true,
+      "ms": 0
+    },
+    {
+      "id": "R40",
+      "category": "pin-gate",
+      "name": "PIN gate redirects locked tab to lock screen",
+      "expected": "needsPin && !isUnlocked -> /app/lock?next=",
+      "actual": "locked redirect present",
+      "pass": true,
+      "ms": 1
+    },
+    {
+      "id": "R41",
+      "category": "rescue",
+      "name": "Rescue prefill guard: never in duress, only no-PIN or unlocked",
+      "expected": "prefill condition present",
+      "actual": "rescue prefill guard present",
+      "pass": true,
+      "ms": 12
+    },
+    {
+      "id": "R42",
+      "category": "pin-gate",
+      "name": "PIN storage uses a slow KDF and lock screen throttles attempts",
+      "expected": "PBKDF2/argon/scrypt + attempt lockout",
+      "actual": "PBKDF2 210000 iterations + persisted progressive lockout; ~19 candidates/sec here vs ~396825 single-SHA-256",
+      "pass": true,
+      "ms": 384,
+      "evidence": {
+        "slowKdf": true,
+        "throttle": true,
+        "iterations": 210000,
+        "sha256CandidatesPerSecThisMachine": 396825,
+        "pbkdf2CandidatesPerSecThisMachine": 19,
+        "fourDigitSpace": 10000
+      }
+    },
+    {
+      "id": "R43",
+      "category": "pin-gate",
+      "name": "No vault secret in device storage (ML-DSA seed / passkey)",
+      "expected": "store holds only decoy + demo-g testnet keys, PIN hashes, lockdown arm",
+      "actual": "no ML-DSA/passkey secret fields; decoy/demo testnet keys only (documented)",
+      "pass": true,
+      "ms": 1
+    }
+  ]
+}
