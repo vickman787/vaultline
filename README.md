@@ -26,7 +26,7 @@ Passkey for small daily spending, a post-quantum ML-DSA-65 vault key kept off th
   <img src="docs/screenshots/app-hold-cancelled.png" width="260" alt="Held transfer cancelled, money stayed in the vault" />
 </p>
 
-> **Status (2026-12-18):** Live testnet demo at the link above. ML-DSA spike and vault contract verified on testnet, a real phone passkey wallet and vault deployed on the production domain, 100 independent wallets run through 17 scenarios with 100/100 passing, and the web app screenshot- and end-to-end-verified. Demo holds last 2 minutes so judges can watch one release or be cancelled; production holds are 24 hours. Every claim below is limited to what has actually run on testnet; contract IDs and transaction hashes are in `deployments/testnet.json`, `deployments/passkey-hello.json` and `deployments/stress-100.json`.
+> **Status (2026-12-29):** Safe judge-impact pack added during the extended submission window: never-funded recipient blocking, Settings daily-limit change and vault-key rotation with the off-phone key, and guardian watch countdowns with settled hold outcomes. No contract, PQ message, or duress-core change. Earlier status: **Status (2026-12-18):** Live testnet demo at the link above. ML-DSA spike and vault contract verified on testnet, a real phone passkey wallet and vault deployed on the production domain, 100 independent wallets run through 17 scenarios with 100/100 passing, and the web app screenshot- and end-to-end-verified. Demo holds last 2 minutes so judges can watch one release or be cancelled; production holds are 24 hours. Every claim below is limited to what has actually run on testnet; contract IDs and transaction hashes are in `deployments/testnet.json`, `deployments/passkey-hello.json` and `deployments/stress-100.json`.
 
 ### What only Vaultline does
 
@@ -35,6 +35,8 @@ Passkey for small daily spending, a post-quantum ML-DSA-65 vault key kept off th
 - **A forced payment buys time instead of settling.** Over the limit, money waits out a hold. A guardian can cancel it and can do nothing else, ever: guardians cannot move funds. Cancelling a robbery hold cost 9,122 stroops of recorded fee in the demo run, effectively free.
 - **Coercion gets a decoy and a silent lockdown.** The duress PIN opens a small decoy wallet with no vault, while a lockdown authorization pre-signed in Settings, while the owner was safe, fires with no fingerprint prompt to dismiss in front of a robber.
 - **Lost phone is not lost money.** With the vault ID and the off-phone vault key, `/app/rescue` cancels pending holds and withdraws everything from any device, no phone and no guardian needed.
+- **Settings changes still need the off-phone key.** Daily limit and vault-key rotation are now in Settings, signed with the current ML-DSA vault key, confirmed from chain, and the seed is cleared after use. Rotation generates and saves the replacement first; the old key stops working when rotation lands.
+- **Never-funded recipients are stopped before signing.** Send, hold, vault-key send, decoy send, and rescue check whether a G-account exists and explain the failure before any signature. Contract recipients are not falsely blocked.
 - **Every number below is re-checked on chain** by one script, with no keys: `node scripts/verify.mjs`.
 
 ### What the evidence shows
@@ -85,6 +87,7 @@ recorded transaction fee fields; Horizon `fee_charged` can be lower.
 | On-chain checks by `scripts/verify.mjs`, no keys | **43 passed, 0 failed** (2026-12-18) |
 | 50-scenario adversarial run | **50/50 passed** after one fix (2026-12-21), sponsor/API 10, contract 12, PQ tampering 11, journey 7, parsing/source 10; see feedback section |
 | Purpose stress test, races and concurrency | **12/14 cases passed live** (2026-12-23), 207 transactions, 12.78 XLM fees, submit-to-final p50 **4.84 s** / p95 **8.05 s**; contract invariants held in every race, two submission-path bugs found and fixed, see feedback section |
+| Safe judge-impact pack e2e | **Passed** (2026-12-29) through the real UI on testnet: never-funded G recipient blocked, contract recipient spend landed, guardian countdown/cancel/cancelled state, daily limit 1,000 → 500 XLM, vault-key rotation, old key rejected, new key withdrew 600 XLM; `web/scripts/e2e-judge-pack.mjs` |
 | Security regression, defensive | **41/43, then 43/43 after fixes** (2026-12-28); invalid-auth sponsor request went from **10 sponsor transactions / 101.3 s** to **1 transaction / 7.1 s**, PIN guessing from ~**396,825/sec** single-SHA-256 to ~**19/sec** PBKDF2 on the test machine; see feedback section |
 | CI | contracts and web jobs green on every push, badge above |
 | Demo video | **2:31**, 1920×1080, narrated, real testnet transactions, virtual-authenticator passkeys disclosed, [watch on YouTube](https://youtu.be/OBKGszrm-IY) |
@@ -112,7 +115,7 @@ Stellar Hacks: Full Orbit judging, mapped to where each score is earned.
 
 | Judged on | Where to see it |
 |---|---|
-| **Working product, 30** | Live app at [vaultline.verdiktlabs.site](https://vaultline.verdiktlabs.site): create a passkey wallet, deploy a vault, spend under the limit, force an over-limit hold, cancel it as guardian, release with the vault key, open the decoy with the duress PIN, rescue from a fresh device. Demo vault and proof transactions above; `node scripts/verify.mjs` re-checks them with no keys; 100/100 wallets across 17 scenarios in `deployments/stress-100.json` |
+| **Working product, 30** | Live app at [vaultline.verdiktlabs.site](https://vaultline.verdiktlabs.site): create a passkey wallet, deploy a vault, spend under the limit, see a never-funded recipient blocked, force an over-limit hold, cancel it as guardian, change the daily limit or rotate the vault key in Settings with the off-phone key, release with the vault key, open the decoy with the duress PIN, rescue from a fresh device. Demo vault and proof transactions above; `node scripts/verify.mjs` re-checks them with no keys; 100/100 wallets across 17 scenarios in `deployments/stress-100.json` |
 | **Innovation, 25** | ML-DSA-65 authorization verified inside Soroban via CAP-87, so big money is post-quantum today, not after a network upgrade. A contract-enforced daily limit plus cancellable holds turns robbery into a waiting game a guardian can stop. Pre-armed silent lockdown and a decoy wallet answer coercion without a fingerprint prompt. What only Vaultline does, above |
 | **Market fit, 25** | Wallets today are one stolen phone or one forced unlock away from empty, and seed phrases are the thing users lose or get forced to reveal. Vaultline keeps everyday spending as easy as Face ID, moves the dangerous capability off the phone, and gives family or team guardians a cancel-only role that cannot steal. Threat scenarios in [`docs/threat-model.md`](docs/threat-model.md) |
 | **Code quality, 20** | Contract tests 16/16, PQ message vectors pinned byte-identical in Rust and JS (8/8), CI green for contracts and web, security fixes each in their own commit, honest limitations, build findings, and a no-keys verify script. Repository map below |
@@ -142,6 +145,8 @@ Full version with limits: [`docs/threat-model.md`](docs/threat-model.md).
 | `scripts/scenarios-50.mjs` | 50-scenario adversarial feedback harness (2026-12-21) |
 | `scripts/stress-purpose.mjs` | Purpose stress harness, concurrency and races (2026-12-23) |
 | `scripts/security-regression.mjs` | Defensive security regression harness (2026-12-28) |
+| `web/scripts/e2e-judge-pack.mjs` | Targeted UI e2e for recipient blocking, guardian watch, limit change, and key rotation (2026-12-29) |
+| `docs/dorahacks-description-refresh-draft.md` | Draft submission-description refresh, not applied without owner approval |
 | `scripts/demo.mjs`, `scripts/spike.mjs` | Testnet demo and spike runners |
 | `deployments/` | `testnet.json`, `passkey-hello.json`, `stress-100.json`, `scenarios-50.json`, `stress-purpose.json`, `security-regression.json`, every contract ID and hash |
 | `test-vectors/pq_msg.json` | PQ signed-message format pinned for Rust and JS |
@@ -396,11 +401,12 @@ Findings, honestly:
    the same nonce.
 4. **Guardians still cannot spend or lock.** Simulation auth entries
    for spend and lockdown name the owner, never the guardian.
-5. **Known limit surfaced while setting up:** a native-SAC transfer to
-   a never-funded G-address fails inside the token contract. The app
-   does not yet warn that a recipient account does not exist; the send
-   fails safely with funds unmoved, but the error could be friendlier.
-   Documented here rather than silently patched during judging.
+5. **Known limit surfaced while setting up, fixed 2026-12-29:** a
+   native-SAC transfer to a never-funded G-address fails inside the
+   token contract. The app now checks recipient existence before spend,
+   hold, vault-key send, decoy send, and rescue, blocks never-funded
+   G-accounts with an explanation, and does not falsely block contract
+   recipients. Proven in `web/scripts/e2e-judge-pack.mjs`.
 
 
 ## Purpose stress test (feedback, 2026-12-23)

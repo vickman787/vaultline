@@ -4,7 +4,7 @@ import { importVaultKey } from '@/lib/pq';
 import { Icon } from './Icons';
 
 /** Scan (camera), upload, or paste a vault key. Returns the 32-byte seed. */
-export function VaultKeyImport({ onSeed }: { onSeed: (seed: Uint8Array) => void }) {
+export function VaultKeyImport({ onSeed, idPrefix = 'paste-key' }: { onSeed: (seed: Uint8Array) => void; idPrefix?: string }) {
   const [paste, setPaste] = useState('');
   const [err, setErr] = useState('');
   const [scanning, setScanning] = useState(false);
@@ -42,9 +42,9 @@ export function VaultKeyImport({ onSeed }: { onSeed: (seed: Uint8Array) => void 
           }} />
         </label>
       </div>
-      <label className="lbl" htmlFor="paste-key">Or paste vault key</label>
+      <label className="lbl" htmlFor={idPrefix}>Or paste vault key</label>
       <div style={{ display: 'flex', gap: 10 }}>
-        <input id="paste-key" className="input" value={paste} onChange={(e) => setPaste(e.target.value)}
+        <input id={idPrefix} className="input" value={paste} onChange={(e) => setPaste(e.target.value)}
           placeholder="vaultline-vault-key:v1:…" autoComplete="off" />
         <button className="btn btn-mint" style={{ width: 'auto' }} onClick={() => accept(paste)}>Use</button>
       </div>

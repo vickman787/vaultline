@@ -5,6 +5,7 @@ import { TopBar } from '@/components/Shell';
 import { Icon } from '@/components/Icons';
 import { useVault } from '@/components/useVault';
 import { VaultKeyImport } from '@/components/VaultKeyImport';
+import { RecipientNotice, recipientReady, useRecipientCheck } from '@/components/RecipientCheck';
 import { explorerTx } from '@/lib/config';
 import { fmtUsdFromStroops, fmtXlm, xlmToStroops } from '@/lib/format';
 import { ACTION, buildPqMessage, pqKeygen, pqSign } from '@/lib/pq';
@@ -29,8 +30,11 @@ export default function Send() {
     ? (limitLeft < v.balance ? limitLeft : v.balance) : null;
   const over = limitLeft !== null && amount > limitLeft;
   const insufficient = v.balance !== null && amount > v.balance;
+  const recipient = useRecipientCheck(to);
+  const canSendToRecipient = recipientReady(recipient) && recipient.address === to.trim();
 
   async function doSpend() {
+    if (!canSendToRecipient) { setErr('Check the recipient address first. Vaultline will not send to a never-funded G-account.'); return; }
     setBusy('spend'); setErr('');
     try {
       const r = await invoke(v.vaultId, 'spend', [vaultArgs.scAddr(to.trim()), vaultArgs.scI128(amount)]);
@@ -38,6 +42,7 @@ export default function Send() {
     } catch (e) { setErr(friendlyError(e)); } finally { setBusy(''); }
   }
   async function doHold() {
+    if (!canSendToRecipient) { setErr('Check the recipient address first. A hold to a never-funded G-account could not execute.'); return; }
     setBusy('hold'); setErr('');
     try {
       const r = await invoke(v.vaultId, 'request', [vaultArgs.scAddr(to.trim()), vaultArgs.scI128(amount)]);
@@ -48,6 +53,7 @@ export default function Send() {
   }
   async function doPq() {
     if (!seed) return;
+    if (!canSendToRecipient) { setErr('Check the recipient address first. Vaultline will not send to a never-funded G-account.'); return; }
     setBusy('pq'); setErr('');
     try {
       const cfg = await getConfig(v.vaultId);
@@ -57,7 +63,7 @@ export default function Send() {
       const r = await invoke(v.vaultId, 'withdraw_pq', [
         vaultArgs.scAddr(to.trim()), vaultArgs.scI128(amount), vaultArgs.scU64(cfg.pq_nonce), vaultArgs.scBytes(sig),
       ]);
-      setDone(r.hash); setSheet(false);
+      setDone(r.hash); setSheet(false); setSeed(null);
     } catch (e) { setErr(friendlyError(e)); } finally { setBusy(''); }
   }
 
@@ -67,7 +73,8 @@ export default function Send() {
       {v.isDemoVault && <div className="ok">Demo vault, not your money: read-only here. <a href="/app/onboard" style={{ textDecoration: 'underline' }}>Set up your own vault</a> to send.</div>}
       <label className="lbl" htmlFor="to">Recipient address</label>
       <input id="to" className="input" value={to} onChange={(e) => setTo(e.target.value)} placeholder="G… or C…" autoComplete="off" />
-      <div className="muted small" style={{ marginTop: 8 }}>{to ? 'New recipient' : 'Paste a Stellar testnet address'}</div>
+      <div className="muted small" style={{ marginTop: 8 }}>{to ? 'Recipient check' : 'Paste a Stellar testnet address'}</div>
+      <RecipientNotice check={recipient} />
       <label className="lbl" htmlFor="amt">Amount (XLM)</label>
       <input id="amt" className="input grotesk" style={{ fontSize: 34, textAlign: 'center', padding: 22 }}
         inputMode="decimal" value={xlm} onChange={(e) => setXlm(e.target.value)} placeholder="0" />
@@ -81,7 +88,7 @@ export default function Send() {
       {err && <div className="err">{err}</div>}
       {done && <div className="ok">Sent. <a href={explorerTx(done)} target="_blank" rel="noreferrer" style={{ textDecoration: 'underline' }}>View transaction</a></div>}
       <div style={{ flex: 1 }} />
-      <button className="btn btn-mint" disabled={!to || amount <= 0n || !!busy || v.isDemoVault || insufficient}
+      <button className="btn btn-mint" disabled={!to || !canSendToRecipient || amount <= 0n || !!busy || v.isDemoVault || insufficient}
         onClick={() => (over ? setSheet(true) : doSpend())}>
         {busy === 'spend' ? 'Sending…' : over ? 'Continue' : `Send ${fmtXlm(amount)}`}
       </button>
@@ -108,7 +115,7 @@ export default function Send() {
           {choice === 'pq' && seed && <div className="ok">Vault key loaded. It stays in memory for this send only.</div>}
           <p className="muted small" style={{ margin: '14px 0', display: 'flex', gap: 8, alignItems: 'flex-start' }}><span className="mint" style={{ marginTop: 1 }}><Icon name="shield" size={16} /></span><span>If someone is forcing you, nothing on this phone can make the hold shorter.</span></p>
           {err && <div className="err">{err}</div>}
-          <button className="btn btn-mint" disabled={!!busy || (choice === 'pq' && !seed)}
+          <button className="btn btn-mint" disabled={!!busy || !canSendToRecipient || (choice === 'pq' && !seed)}
             onClick={choice === 'hold' ? doHold : doPq}>
             {busy ? 'Working…' : choice === 'hold' ? 'Start hold (demo: 2 minutes)' : 'Send now with vault key'}
           </button>

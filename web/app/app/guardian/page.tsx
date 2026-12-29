@@ -6,7 +6,7 @@ import { Keypair } from '@stellar/stellar-sdk';
 import { AppHeader, BottomNav } from '@/components/Shell';
 import { useVault } from '@/components/useVault';
 import { explorerTx } from '@/lib/config';
-import { fmtUsdFromStroops, shortAddr, timeAgo } from '@/lib/format';
+import { fmtUsdFromStroops, fmtXlm, shortAddr, timeAgo } from '@/lib/format';
 import { connectPasskeyWallet, getKit, passkeySupported, recordWalletBirth } from '@/lib/passkey';
 import { loadState, saveState } from '@/lib/store';
 import { friendlyError, invoke, submitFunc, vaultArgs } from '@/lib/vault';
@@ -21,8 +21,14 @@ function GuardianInner() {
   const [vaultInput, setVaultInput] = useState(linkedVault || '');
   const [watchCopied, setWatchCopied] = useState(false);
   const [addrCopied, setAddrCopied] = useState(false);
+  const [now, setNow] = useState(() => Math.floor(Date.now() / 1000));
+  useEffect(() => {
+    const t = setInterval(() => setNow(Math.floor(Date.now() / 1000)), 1000);
+    return () => clearInterval(t);
+  }, []);
   const pending = v.holds.filter((h) => h.status === 0);
-  const lockdownActive = v.config !== null && Number(v.config.lockdown_until) > Math.floor(Date.now() / 1000);
+  const settled = v.holds.filter((h) => h.status !== 0).slice(0, 5);
+  const lockdownActive = v.config !== null && Number(v.config.lockdown_until) > now;
   const lockdownEvent = lockdownActive ? v.events.find((e) => e.type === 'lockdown') : undefined;
   const me = v.state.owner;
   const amGuardian = !!(me && v.config?.guardians.includes(me));
@@ -53,12 +59,25 @@ function GuardianInner() {
       location.reload();
     } catch (e) { setErr(friendlyError(e)); } finally { setBusy(''); }
   }
-  function demoGuardian() {
-    if (!loadState().demoSecret) {
-      const kp = Keypair.random();
-      saveState({ mode: 'demo-g', owner: kp.publicKey(), demoSecret: kp.secret() });
-    }
-    location.reload();
+  async function demoGuardian() {
+    setBusy('demo'); setErr('');
+    try {
+      let address = loadState().owner;
+      if (!loadState().demoSecret) {
+        const kp = Keypair.random();
+        address = kp.publicKey();
+        saveState({ mode: 'demo-g', owner: address, demoSecret: kp.secret() });
+      }
+      // A never-funded G-account cannot authorize a guardian cancel, even
+      // though the sponsor pays the fee. Friendbot creates it on testnet.
+      if (address) {
+        await fetch('/api/friendbot', {
+          method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ address }),
+        }).catch(() => undefined);
+      }
+      location.reload();
+    } catch (e) { setErr(friendlyError(e)); setBusy(''); }
   }
   async function cancel(holdId: number) {
     if (!me) return;
@@ -68,6 +87,18 @@ function GuardianInner() {
       setDone(r.hash); await v.refresh();
     } catch (e) { setErr(friendlyError(e)); } finally { setBusy(''); }
   }
+
+  const countdown = (unlockAt: bigint) => {
+    const left = Math.max(0, Number(unlockAt) - now);
+    if (left === 0) return 'Ready to release';
+    const d = Math.floor(left / 86400);
+    const h = Math.floor((left % 86400) / 3600);
+    const m = Math.floor((left % 3600) / 60);
+    const sec = left % 60;
+    if (d > 0) return `${d}d ${h}h ${m}m`;
+    if (h > 0) return `${h}h ${m}m ${sec}s`;
+    return `${m}m ${sec}s`;
+  };
 
   return (
     <main className="phone">
@@ -88,7 +119,7 @@ function GuardianInner() {
         </p>
         {!me && <>
           <button className="btn btn-mint" onClick={connectPasskey} disabled={!!busy}>Connect with passkey</button>
-          <button className="btn btn-ghost" onClick={demoGuardian}>Use demo guardian account (testnet)</button>
+          <button className="btn btn-ghost" onClick={demoGuardian} disabled={!!busy}>{busy === 'demo' ? 'Creating demo guardian…' : 'Use demo guardian account (testnet)'}</button>
         </>}
         {me && <button className="btn" onClick={async () => {
           await navigator.clipboard?.writeText(me);
@@ -135,18 +166,25 @@ function GuardianInner() {
           with the vault key can cancel.</p>
       </section>
 
-      {lockdownEvent && (
-        <div className="card" style={{ marginTop: 16, background: 'var(--amber-bg)', borderColor: 'var(--amber)' }}>
+      {lockdownActive && v.config && (
+        <div className="card" role="alert" style={{ marginTop: 16, background: 'var(--amber-bg)', borderColor: 'var(--amber)' }}>
           <div className="eyebrow amber" style={{ marginBottom: 8 }}>● VAULT LOCKED DOWN</div>
-          <p>This vault was locked down {timeAgo(lockdownEvent.at)}. Check on the owner. Holds cannot execute during lockdown.</p>
+          <p style={{ lineHeight: 1.55 }}>
+            {lockdownEvent ? `This vault was locked down ${timeAgo(lockdownEvent.at)}. ` : 'This vault is locked down. '}
+            Check on the owner through a channel you already trust. Everyday spending and hold
+            execution are blocked until {new Date(Number(v.config.lockdown_until) * 1000).toLocaleString()},
+            unless the owner lifts it with the vault key. Pending holds below can still be cancelled.</p>
+          <p className="muted small" style={{ marginTop: 10, lineHeight: 1.55 }}>
+            This page does not send notifications. It shows the lockdown when a guardian opens
+            or refreshes the watch view; Vaultline does not claim an alert was delivered.</p>
         </div>
       )}
       {err && <div className="err">{err}</div>}
       {done && <div className="ok">Transfer cancelled. <a href={explorerTx(done)} target="_blank" rel="noreferrer" style={{ textDecoration: 'underline' }}>View transaction</a></div>}
 
-      {pending.length === 0 && <p className="muted" style={{ marginTop: 24 }}>{v.loading ? 'Checking for held transfers…' : 'No held transfers need a look right now.'}</p>}
+      {pending.length === 0 && <p className="muted" style={{ marginTop: 24 }}>{v.loading ? 'Checking for held transfers…' : 'No held transfers need a look right now. This watch view refreshes from chain every 15 seconds; it does not send notifications.'}</p>}
       {pending.map((h) => {
-        const leftSecs = Math.max(0, Number(h.unlock_at) - Math.floor(Date.now() / 1000));
+        const leftSecs = Math.max(0, Number(h.unlock_at) - now);
         const multiple = v.config && v.config.daily_limit > 0n ? Number(h.amount / v.config.daily_limit) : 0;
         const seenBefore = v.events.some((e) => e.type === 'spend' && String(e.data.to) === h.to);
         const fine = v.state.looksFine[`${v.vaultId}:${h.id}`];
@@ -162,12 +200,13 @@ function GuardianInner() {
               <div className="card" style={{ background: 'rgba(0,0,0,.25)' }}><div className="muted small">Amount</div>
                 <div className="grotesk" style={{ fontSize: 26 }}>{fmtUsdFromStroops(h.amount)}</div></div>
               <div className="card" style={{ background: 'rgba(0,0,0,.25)' }}><div className="muted small">Releases in</div>
-                <div className="grotesk" style={{ fontSize: 26 }}>{Math.floor(leftSecs / 3600)}h {Math.floor((leftSecs % 3600) / 60)}m</div></div>
+                <div className="grotesk" style={{ fontSize: 26 }}>{countdown(h.unlock_at)}</div></div>
             </div>
             <ul style={{ marginLeft: 18, lineHeight: 1.7 }} className="muted">
               <li>To {seenBefore ? 'a recipient paid before' : <><strong style={{ color: 'var(--text)' }}>a new recipient</strong> never paid from this vault</>} ({shortAddr(h.to)})</li>
               <li>{multiple > 0 ? `${multiple}× the daily spending limit` : 'Above the daily spending limit'}</li>
-              <li>Started {new Date(Number(h.created) * 1000).toLocaleTimeString()}</li>
+              <li>Started {new Date(Number(h.created) * 1000).toLocaleString()}</li>
+              <li>{leftSecs > 0 ? `Can be cancelled for another ${countdown(h.unlock_at)}, until ${new Date(Number(h.unlock_at) * 1000).toLocaleString()}` : 'Hold time has ended. It can now be released unless it is cancelled first or lockdown blocks execution.'}</li>
             </ul>
             <p className="muted small" style={{ margin: '16px 0' }}>You can only stop this transfer. You can never move or see the rest of the owner&apos;s money.</p>
             {fine ? <div className="ok">You marked this as fine. It will release when the hold ends.</div> : <>
@@ -179,6 +218,25 @@ function GuardianInner() {
           </section>
         );
       })}
+
+      {settled.length > 0 && (
+        <section className="card" style={{ marginTop: 18 }}>
+          <strong>Recent hold outcomes</strong>
+          <p className="muted small" style={{ marginTop: 8, lineHeight: 1.55 }}>
+            Read from chain, so a cancelled hold stays visibly cancelled here instead of simply disappearing.</p>
+          {settled.map((h) => (
+            <div key={h.id} style={{ display: 'flex', gap: 12, alignItems: 'center', marginTop: 14, background: 'var(--ink-2)', border: '1px solid var(--line)', borderRadius: 14, padding: '12px 14px' }}>
+              <span className="avatar" style={{ flex: 'none', background: h.status === 2 ? 'var(--amber-bg)' : 'var(--mint-bg)' }}>
+                {h.status === 2 ? '×' : '✓'}</span>
+              <span style={{ flex: 1, minWidth: 0 }}>
+                <strong>{h.status === 2 ? 'Cancelled' : 'Released'} · {fmtUsdFromStroops(h.amount)}</strong><br />
+                <span className="muted small">Hold #{h.id} · {fmtXlm(h.amount)} to {shortAddr(h.to)} · started {timeAgo(Number(h.created))}</span>
+              </span>
+              <span className={h.status === 2 ? 'amber small' : 'mint small'}>{h.status === 2 ? 'Stopped' : 'Sent'}</span>
+            </div>
+          ))}
+        </section>
+      )}
       <BottomNav />
     </main>
   );

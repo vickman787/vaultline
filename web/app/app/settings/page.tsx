@@ -1,14 +1,14 @@
 'use client';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import QRCode from 'qrcode';
 import { Address, Keypair, StrKey, nativeToScVal } from '@stellar/stellar-sdk';
 import { BottomNav, TopBar } from '@/components/Shell';
 import { useVault } from '@/components/useVault';
 import { VaultKeyImport } from '@/components/VaultKeyImport';
 import { explorerContract, explorerTx, NATIVE_SAC } from '@/lib/config';
-import { xlmToStroops } from '@/lib/format';
-import { shortAddr } from '@/lib/format';
-import { ACTION, buildPqMessage, pqKeygen, pqSign, sha256 } from '@/lib/pq';
+import { fmtUsdFromStroops, fmtXlm, shortAddr, xlmToStroops } from '@/lib/format';
+import { ACTION, buildPqMessage, exportVaultKey, pqKeygen, pqSign, sha256 } from '@/lib/pq';
 import { touchUnlock } from '@/lib/session';
 import { hashPin, loadState, saveState } from '@/lib/store';
 import { armLockdown, friendlyError, getConfig, getTokenBalance, invoke, lockdownArmStatus, sponsorAddress, vaultArgs } from '@/lib/vault';
@@ -27,6 +27,14 @@ export default function Settings() {
   const [newGuardian, setNewGuardian] = useState('');
   const [copied, setCopied] = useState('');
   const [armState, setArmState] = useState<'armed' | 'missing' | 'expiring' | ''>('');
+  const [limitInput, setLimitInput] = useState('');
+  const [limitSeed, setLimitSeed] = useState<Uint8Array | null>(null);
+  const [confirmLimit, setConfirmLimit] = useState(false);
+  const [newSeed, setNewSeed] = useState<Uint8Array | null>(null);
+  const [newQr, setNewQr] = useState('');
+  const [savedNewKey, setSavedNewKey] = useState(false);
+  const [rotateSeed, setRotateSeed] = useState<Uint8Array | null>(null);
+  const [confirmRotate, setConfirmRotate] = useState(false);
   // Config must be this device's own vault before editing: on first load
   // useVault briefly reads the demo vault, and a draft seeded from that
   // list would carry demo guardians into a real save.
@@ -107,6 +115,80 @@ export default function Settings() {
       }
       setDraft(null); setSeed(null);
       setMsg(`Guardians updated. Tx ${r.hash}`);
+      await v.refresh();
+    } catch (e) { setErr(friendlyError(e)); } finally { setBusy(''); }
+  }
+
+
+  async function saveDailyLimit() {
+    if (!limitSeed || !confirmLimit) return;
+    setBusy('limit'); setErr(''); setMsg('');
+    try {
+      const newLimit = xlmToStroops(limitInput.trim());
+      if (newLimit <= 0n) throw new Error('Daily limit must be above zero.');
+      const cfg = await getConfig(v.vaultId);
+      if (newLimit === cfg.daily_limit) throw new Error('That is already your daily limit.');
+      const { secretKey } = pqKeygen(limitSeed);
+      const msgBytes = await buildPqMessage({
+        vaultId: v.vaultId, action: ACTION.setDailyLimit, nonce: cfg.pq_nonce, amount: newLimit,
+      });
+      const r = await invoke(v.vaultId, 'set_daily_limit', [
+        vaultArgs.scI128(newLimit), vaultArgs.scU64(cfg.pq_nonce),
+        vaultArgs.scBytes(pqSign(msgBytes, secretKey)),
+      ]);
+      const after = await getConfig(v.vaultId);
+      if (after.daily_limit !== newLimit || after.pq_nonce !== cfg.pq_nonce + 1n) {
+        throw new Error('Transaction submitted but the daily limit has not updated yet. Refresh in a few seconds to check.');
+      }
+      setLimitSeed(null); setLimitInput(''); setConfirmLimit(false);
+      setMsg(`Daily limit updated to ${fmtXlm(newLimit)}. Tx ${r.hash}`);
+      await v.refresh();
+    } catch (e) { setErr(friendlyError(e)); } finally { setBusy(''); }
+  }
+
+  function generateReplacementKey() {
+    const { seed: replacement } = pqKeygen();
+    setNewSeed(replacement); setSavedNewKey(false); setConfirmRotate(false); setErr(''); setMsg('');
+    QRCode.toDataURL(exportVaultKey(replacement), { width: 280, margin: 1 }).then(setNewQr).catch(() => setNewQr(''));
+  }
+  function downloadReplacementKey() {
+    if (!newSeed) return;
+    const blob = new Blob([JSON.stringify({
+      app: 'Vaultline', kind: 'vault-key', version: 1, seed: exportVaultKey(newSeed),
+      warning: 'Anyone holding this can move vault funds above the daily limit. Keep it away from your phone.',
+    }, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = 'vaultline-vault-key-new.json'; a.click();
+    URL.revokeObjectURL(a.href);
+  }
+  async function rotateVaultKey() {
+    if (!newSeed || !rotateSeed || !savedNewKey || !confirmRotate) return;
+    setBusy('rotate'); setErr(''); setMsg('');
+    try {
+      const cfg = await getConfig(v.vaultId);
+      const current = pqKeygen(rotateSeed);
+      const replacement = pqKeygen(newSeed);
+      if (cfg.pq_pubkey && Buffer.from(cfg.pq_pubkey).equals(Buffer.from(replacement.publicKey))) {
+        throw new Error('That replacement key is already the vault key. Generate a different one.');
+      }
+      // extra_hash binds the old key's signature to this exact new public key.
+      const extraHash = await sha256(replacement.publicKey);
+      const msgBytes = await buildPqMessage({
+        vaultId: v.vaultId, action: ACTION.rotatePqKey, nonce: cfg.pq_nonce, extraHash,
+      });
+      const r = await invoke(v.vaultId, 'rotate_pq_key', [
+        vaultArgs.scBytes(replacement.publicKey), vaultArgs.scU64(cfg.pq_nonce),
+        vaultArgs.scBytes(pqSign(msgBytes, current.secretKey)),
+      ]);
+      const after = await getConfig(v.vaultId);
+      const keyMatches = !!after.pq_pubkey
+        && Buffer.from(after.pq_pubkey).equals(Buffer.from(replacement.publicKey));
+      if (!keyMatches || after.pq_nonce !== cfg.pq_nonce + 1n) {
+        throw new Error('Transaction submitted but the vault key rotation has not updated yet. Keep both keys until you refresh and confirm.');
+      }
+      setNewSeed(null); setNewQr(''); setRotateSeed(null);
+      setSavedNewKey(false); setConfirmRotate(false);
+      setMsg(`Vault key rotated. The old key no longer works. Keep the new key away from this phone. Tx ${r.hash}`);
       await v.refresh();
     } catch (e) { setErr(friendlyError(e)); } finally { setBusy(''); }
   }
@@ -258,7 +340,7 @@ export default function Settings() {
                 Changing guardians needs the vault key, never just this phone. That way a thief
                 with your unlocked phone cannot replace your guardians with themselves.
                 The key is used on this device only and is never stored or sent anywhere.</p>
-              {!seed ? <VaultKeyImport onSeed={setSeed} /> : (
+              {!seed ? <VaultKeyImport onSeed={setSeed} idPrefix="guardian-key" /> : (
                 <p className="muted small" style={{ marginBottom: 12 }}>Vault key loaded for this change only.</p>
               )}
               <button className="btn btn-mint" style={{ marginTop: 14 }} disabled={!seed || !!busy} onClick={saveGuardians}>
@@ -267,6 +349,97 @@ export default function Settings() {
                 onClick={() => { setDraft(null); setSeed(null); setErr(''); }}>Cancel changes</button>
             </div>
           )}
+        </>)}
+      </section>
+
+
+      <section className="card" id="vault-key-settings" style={{ marginTop: 16, scrollMarginTop: 16 }}>
+        <strong>Daily limit & vault key</strong>
+        <p className="muted small" style={{ marginTop: 8, lineHeight: 1.55 }}>
+          These changes need the vault key you keep away from this phone. A thief with your
+          unlocked phone cannot raise the limit or replace the vault key. Keys are used on
+          this device only, never stored or sent anywhere, and are cleared after each change.</p>
+        {v.isDemoVault ? (
+          <p className="muted small" style={{ marginTop: 10, lineHeight: 1.55 }}>
+            This is the shared demo vault, read-only. Create your own wallet to change its limit or rotate its vault key.</p>
+        ) : !configReady ? (
+          <p className="muted small" style={{ marginTop: 10 }}>Reading your vault from chain…</p>
+        ) : (<>
+          <div style={{ marginTop: 18, borderTop: '1px solid var(--line)', paddingTop: 16 }}>
+            <strong style={{ fontSize: 15 }}>Change daily spending limit</strong>
+            <p className="muted small" style={{ marginTop: 8, lineHeight: 1.55 }}>
+              Current limit: <strong style={{ color: 'var(--text)' }}>{fmtXlm(v.config!.daily_limit)} · {fmtUsdFromStroops(v.config!.daily_limit)}</strong> at the $0.10 demo rate.
+              Raising it lets this phone spend more each day before a hold or vault key is needed.</p>
+            <label className="lbl" htmlFor="daily-limit">New daily limit (XLM)</label>
+            <input id="daily-limit" className="input" inputMode="decimal" value={limitInput}
+              onChange={(e) => { setLimitInput(e.target.value); setConfirmLimit(false); }}
+              placeholder="For example 500" autoComplete="off" />
+            {limitInput.trim() && (() => {
+              try {
+                const parsed = xlmToStroops(limitInput.trim());
+                return <p className="muted small" style={{ marginTop: 10 }}>New limit will be {fmtXlm(parsed)} · {fmtUsdFromStroops(parsed)} at the demo rate.</p>;
+              } catch {
+                return <p className="amber small" style={{ marginTop: 10 }}>Enter a positive XLM amount with at most 7 decimal places.</p>;
+              }
+            })()}
+            <div style={{ marginTop: 14 }}>
+              {!limitSeed ? <VaultKeyImport onSeed={setLimitSeed} idPrefix="limit-key" /> : (
+                <p className="muted small">Vault key loaded for this limit change only.</p>
+              )}
+            </div>
+            <label style={{ display: 'flex', gap: 10, alignItems: 'flex-start', marginTop: 16, minHeight: 44, lineHeight: 1.45 }}>
+              <input type="checkbox" checked={confirmLimit} onChange={(e) => setConfirmLimit(e.target.checked)}
+                style={{ width: 22, height: 22, flex: 'none' }} />
+              <span>I understand this changes how much this phone can spend each day without a hold or the vault key.</span>
+            </label>
+            <button className="btn btn-mint" style={{ marginTop: 12 }}
+              disabled={!limitSeed || !confirmLimit || !limitInput.trim() || !!busy} onClick={saveDailyLimit}>
+              {busy === 'limit' ? 'Updating daily limit…' : 'Save daily limit with vault key'}</button>
+            {(limitSeed || limitInput) && (
+              <button className="btn btn-ghost" style={{ marginTop: 8 }} disabled={!!busy}
+                onClick={() => { setLimitSeed(null); setLimitInput(''); setConfirmLimit(false); }}>Cancel limit change</button>
+            )}
+          </div>
+
+          <div style={{ marginTop: 22, borderTop: '1px solid var(--line)', paddingTop: 16 }}>
+            <strong style={{ fontSize: 15 }}>Rotate vault key</strong>
+            <p className="muted small" style={{ marginTop: 8, lineHeight: 1.55 }}>
+              Use this if your paper QR or key file may have been seen or copied. Generate and
+              save the new key first, then sign the rotation with the current key. The moment
+              rotation lands, the old key stops working. There is no undo.</p>
+            {!newSeed ? (
+              <button className="btn" style={{ marginTop: 14 }} disabled={!!busy} onClick={generateReplacementKey}>
+                Generate new vault key</button>
+            ) : (<>
+              <div style={{ display: 'flex', gap: 16, alignItems: 'center', marginTop: 16 }}>
+                <div className="qrbox" style={{ padding: 10 }}>{newQr && <img src={newQr} alt="New vault key QR code" width={132} height={132} />}</div>
+                <p className="muted" style={{ lineHeight: 1.55 }}>Save this new key <strong style={{ color: 'var(--text)' }}>away from this phone</strong> before rotating. Do not screenshot it into the same photo library as your old key.</p>
+              </div>
+              <button className="btn btn-mint" style={{ marginTop: 16 }} onClick={downloadReplacementKey}>Save new vault key</button>
+              <label style={{ display: 'flex', gap: 10, alignItems: 'flex-start', marginTop: 16, minHeight: 44, lineHeight: 1.45 }}>
+                <input type="checkbox" checked={savedNewKey} onChange={(e) => setSavedNewKey(e.target.checked)}
+                  style={{ width: 22, height: 22, flex: 'none' }} />
+                <span>I have saved the new vault key away from this phone.</span>
+              </label>
+              <strong style={{ display: 'block', marginTop: 14, fontSize: 15 }}>Current vault key</strong>
+              <p className="muted small" style={{ margin: '8px 0 12px', lineHeight: 1.55 }}>
+                Scan, upload, or paste the current key. It signs this one rotation and is then cleared.</p>
+              {!rotateSeed ? <VaultKeyImport onSeed={setRotateSeed} idPrefix="rotate-current-key" /> : (
+                <p className="muted small">Current vault key loaded for this rotation only.</p>
+              )}
+              <label style={{ display: 'flex', gap: 10, alignItems: 'flex-start', marginTop: 16, minHeight: 44, lineHeight: 1.45 }}>
+                <input type="checkbox" checked={confirmRotate} onChange={(e) => setConfirmRotate(e.target.checked)}
+                  style={{ width: 22, height: 22, flex: 'none' }} />
+                <span>I understand the old vault key will stop working immediately and this cannot be undone.</span>
+              </label>
+              <button className="btn btn-mint" style={{ marginTop: 12 }}
+                disabled={!savedNewKey || !rotateSeed || !confirmRotate || !!busy} onClick={rotateVaultKey}>
+                {busy === 'rotate' ? 'Rotating vault key…' : 'Rotate vault key now'}</button>
+              <button className="btn btn-ghost" style={{ marginTop: 8 }} disabled={!!busy}
+                onClick={() => { setNewSeed(null); setNewQr(''); setRotateSeed(null); setSavedNewKey(false); setConfirmRotate(false); }}>
+                Cancel rotation</button>
+            </>)}
+          </div>
         </>)}
       </section>
 
@@ -304,7 +477,7 @@ export default function Settings() {
         <section className="card" style={{ marginTop: 16, borderColor: 'var(--amber)' }}>
           <strong className="amber">Vault is locked down</strong>
           <p className="muted small" style={{ margin: '8px 0 14px' }}>Only the vault key can lift the lockdown early.</p>
-          {!seed ? <VaultKeyImport onSeed={setSeed} /> :
+          {!seed ? <VaultKeyImport onSeed={setSeed} idPrefix="lockdown-key" /> :
             <button className="btn btn-mint" disabled={!!busy} onClick={endLockdown}>End lockdown with vault key</button>}
         </section>
       )}

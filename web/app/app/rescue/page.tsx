@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { StrKey } from '@stellar/stellar-sdk';
 import { TopBar } from '@/components/Shell';
 import { VaultKeyImport } from '@/components/VaultKeyImport';
+import { RecipientNotice, recipientReady, useRecipientCheck } from '@/components/RecipientCheck';
 import { explorerTx } from '@/lib/config';
 import { fmtUsdFromStroops, fmtXlm, shortAddr } from '@/lib/format';
 import { ACTION, buildPqMessage, pqKeygen, pqSign } from '@/lib/pq';
@@ -43,6 +44,8 @@ export default function Rescue() {
   const id = vaultId.trim();
   const idValid = StrKey.isValidContract(id);
   const pending = holds.filter((h) => h.status === 0);
+  const recipient = useRecipientCheck(to);
+  const canSendToRecipient = recipientReady(recipient) && recipient.address === to.trim();
 
   const refresh = useCallback(async () => {
     if (!StrKey.isValidContract(id)) { setConfig(null); setBalance(null); setHolds([]); return; }
@@ -90,6 +93,9 @@ export default function Rescue() {
       if (!StrKey.isValidEd25519PublicKey(dest) && !StrKey.isValidContract(dest)) {
         throw new Error('That does not look like a Stellar address. Safe addresses start with G or C and are 56 characters.');
       }
+      if (!canSendToRecipient) {
+        throw new Error('Check the safe address first. Rescue will not move funds to a never-funded G-account, because that transfer would fail.');
+      }
       const bal = await getBalance(id);
       if (bal <= 0n) throw new Error('This vault is empty, there is nothing to move.');
       await signAndInvoke('Everything moved to your safe address', 'withdraw_pq', async (nonce) => {
@@ -99,7 +105,7 @@ export default function Rescue() {
         });
         return { args: [vaultArgs.scAddr(dest), vaultArgs.scI128(bal), vaultArgs.scU64(nonce), vaultArgs.scBytes(pqSign(msg, secretKey))] };
       });
-      setTo('');
+      setTo(''); setSeed(null);
     } catch (e) { setErr(friendlyError(e)); } finally { setBusy(''); }
   }
 
@@ -169,9 +175,10 @@ export default function Rescue() {
             in one vault-key withdrawal. Use a wallet only you control.</p>
           <label className="lbl" htmlFor="rescue-to">Safe address (G… or C…)</label>
           <input id="rescue-to" className="input" value={to} onChange={(e) => setTo(e.target.value)}
-            placeholder="G… address" autoComplete="off" autoCapitalize="none" spellCheck={false} />
+            placeholder="G… or C… address" autoComplete="off" autoCapitalize="none" spellCheck={false} />
+          <RecipientNotice check={recipient} action="move your rescued funds" />
           <button className="btn btn-mint" style={{ marginTop: 16 }}
-            disabled={!seed || !to.trim() || balance <= 0n || !!busy} onClick={withdrawAll}>
+            disabled={!seed || !to.trim() || !canSendToRecipient || balance <= 0n || !!busy} onClick={withdrawAll}>
             {busy === 'withdraw' ? 'Moving…' : 'Move everything with vault key'}</button>
           {!seed && <p className="muted small" style={{ marginTop: 10 }}>Load the vault key above to move funds.</p>}
         </section>

@@ -3,7 +3,7 @@
 // pays fees; it can never move vault funds (owner/guardian/PQ auth is in
 // the auth entries / signature the contract checks).
 import {
-  Account, Address, BASE_FEE, Contract, Keypair, Operation, TransactionBuilder,
+  Account, Address, BASE_FEE, Contract, Keypair, Operation, StrKey, TransactionBuilder,
   authorizeEntry, nativeToScVal, rpc, scValToNative, xdr,
 } from '@stellar/stellar-sdk';
 import { DEMO_VAULT_ID, NATIVE_SAC, NETWORK_PASSPHRASE, VAULT_WASM_HASH, browserRpcUrl } from './config';
@@ -26,7 +26,7 @@ export async function sponsorAddress(): Promise<string> {
 
 export interface VaultConfig {
   owner: string; token: string; daily_limit: bigint; hold_secs: bigint;
-  guardians: string[]; lockdown_until: bigint; pq_nonce: bigint;
+  guardians: string[]; lockdown_until: bigint; pq_nonce: bigint; pq_pubkey?: Uint8Array;
 }
 export interface Hold { id: number; to: string; amount: bigint; created: bigint; unlock_at: bigint; status: number }
 export const HOLD_STATUS = ['Pending', 'Executed', 'Cancelled'];
@@ -60,6 +60,7 @@ export const getConfig = async (vaultId: string): Promise<VaultConfig> => {
     daily_limit: BigInt(c.daily_limit as bigint), hold_secs: BigInt(c.hold_secs as bigint),
     guardians: (c.guardians as unknown[]).map(String),
     lockdown_until: BigInt(c.lockdown_until as bigint), pq_nonce: BigInt(c.pq_nonce as bigint),
+    pq_pubkey: c.pq_pubkey ? new Uint8Array(c.pq_pubkey as Uint8Array) : undefined,
   };
 };
 export const getBalance = (vaultId: string) => readCall<bigint>(vaultId, 'balance').then(BigInt);
@@ -82,6 +83,32 @@ export const getHold = async (vaultId: string, id: number): Promise<Hold> => {
 };
 export const getTokenBalance = (address: string) =>
   readCall<bigint>(NATIVE_SAC, 'balance', [scAddr(address)]).then(BigInt).catch(() => 0n);
+
+
+export type RecipientCheck =
+  | { status: 'empty'; address?: undefined }
+  | { status: 'checking' | 'invalid' | 'missing' | 'exists' | 'contract' | 'unknown'; address: string };
+
+/**
+ * Native SAC transfers to a never-funded G-account fail inside the token
+ * contract. Check first so the app can explain and block before signing.
+ * Contract (C...) recipients are not blocked: they do not need a funded
+ * classic account to receive a SAC balance.
+ */
+export async function checkRecipient(address: string): Promise<RecipientCheck> {
+  const value = address.trim();
+  if (!value) return { status: 'empty' };
+  if (StrKey.isValidContract(value)) return { status: 'contract', address: value };
+  if (!StrKey.isValidEd25519PublicKey(value)) return { status: 'invalid', address: value };
+  try {
+    await server.getAccount(value);
+    return { status: 'exists', address: value };
+  } catch (e) {
+    const text = e instanceof Error ? e.message : String(e);
+    if (/account not found/i.test(text)) return { status: 'missing', address: value };
+    return { status: 'unknown', address: value };
+  }
+}
 
 export interface VaultEvent { type: string; ledger: number; txHash: string; at: number; data: Record<string, unknown>; holdId?: number }
 export async function getEvents(vaultId: string, limit = 30): Promise<VaultEvent[]> {
