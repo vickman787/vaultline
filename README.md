@@ -10,7 +10,7 @@
 
 **A Stellar wallet that survives robbery, coercion and future quantum computers. Your phone can spend a little. It can never, on its own, empty the vault.**
 
-Passkey for small daily spending, a post-quantum ML-DSA-65 vault key kept off the phone for anything bigger, or a cancellable on-chain hold that gives a guardian time to stop a forced payment. A duress PIN opens a decoy wallet while the real vault locks down silently. Built for **Stellar Hacks: Full Orbit** by Verdikt Labs. **Testnet only, no real funds, not audited.**
+Passkey for small daily spending, a post-quantum ML-DSA-65 vault key kept off the phone for anything bigger, or a cancellable on-chain hold that gives a guardian time to stop a forced payment. A duress PIN opens a decoy wallet while the real vault locks down silently. **Who it is built for:** people who keep meaningful money on a phone and face robbery, coercion, or phone loss, everyday crypto holders, traders, freelancers, and families who need daily spending without the phone alone being able to empty the vault, and the guardians who help protect them. **Testnet only, no real funds, not audited.**
 
 > **What it means for your money.** Someone takes your phone and forces a big send. The vault contract will not settle it: above your daily limit, the payment waits out a 24-hour hold (2 minutes in the demo) that you, a guardian, or your vault key can cancel. They force you to unlock the app, and the duress PIN shows them a small decoy wallet while the real vault locks on chain. Years from now, a quantum computer still cannot forge the ML-DSA signature that moves the big money, because that check runs inside the Soroban contract, not in the app.
 

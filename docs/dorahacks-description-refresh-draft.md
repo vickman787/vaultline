@@ -10,6 +10,8 @@ Live: https://vaultline.verdiktlabs.site
 GitHub: https://github.com/vickman787/vaultline  
 Demo video: https://youtu.be/OBKGszrm-IY
 
+Who it is built for: people who keep meaningful money on a phone and face robbery, coercion, or phone loss, everyday crypto holders, traders, freelancers, and families who need daily spending without the phone alone being able to empty the vault, and the guardians who help protect them.
+
 ### How it works
 
 - A passkey smart account handles small daily spending.
